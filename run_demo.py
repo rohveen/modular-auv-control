@@ -2,6 +2,7 @@
 
     python run_demo.py
 """
+import argparse
 import json
 from pathlib import Path
 
@@ -25,9 +26,10 @@ CURRENT = (0.15, -0.10, 0.0)   # m/s, world frame (~0.18 m/s)
 GUST = 0.05
 
 
-def step_scenario():
+def step_scenario(noise=True, seed=1):
     z0, z1, psi1, t_step = 0.5, 2.5, np.radians(60.0), 1.0
-    veh = SimulatedVehicle(current=CURRENT, gust_amp=GUST, seed=1, eta0=[0, 0, z0, 0, 0, 0])
+    veh = SimulatedVehicle(current=CURRENT, gust_amp=GUST, seed=seed, noise=noise,
+                           eta0=[0, 0, z0, 0, 0, 0])
 
     def ref_fn(m):
         on = m.t >= t_step
@@ -73,12 +75,20 @@ def step_scenario():
     fig.tight_layout()
     fig.savefig(OUT / "step_response.png", dpi=130)
     plt.close(fig)
+    np.savetxt(OUT / "step_log.csv",
+               np.column_stack([t, log["depth_raw"], log["eta"][:, 2],
+                                np.degrees(log["ref_heading"]),
+                                heading_deg]),
+               delimiter=",",
+               header="t,depth_raw,depth_true,ref_heading_deg,heading_deg",
+               comments="")
     return metrics
 
 
-def waypoint_scenario(current, gust):
+def waypoint_scenario(current, gust, noise=True, seed=2):
     wps = [(8, 0, 2.0), (8, 8, 2.0), (0, 8, 3.0), (0, 0, 3.0)]
-    veh = SimulatedVehicle(current=current, gust_amp=gust, seed=2, eta0=[0, 0, 0.5, 0, 0, 0])
+    veh = SimulatedVehicle(current=current, gust_amp=gust, seed=seed, noise=noise,
+                           eta0=[0, 0, 0.5, 0, 0, 0])
     guid = LOSGuidance(wps, cruise=0.5, lookahead=2.0)
     log = run(veh, VehicleController(), ThrusterConfig(), guid.update, 250.0)
     xy = log["eta"][:, :2]
@@ -86,9 +96,11 @@ def waypoint_scenario(current, gust):
     return log, guid.path, cte
 
 
-def waypoint_all():
-    log_c, path, cte_c = waypoint_scenario(CURRENT, GUST)
-    log_n, _, cte_n = waypoint_scenario((0, 0, 0), 0.0)
+def waypoint_all(noise=True, seed=None):
+    log_c, path, cte_c = waypoint_scenario(CURRENT, GUST, noise=noise,
+                                           seed=seed if seed is not None else 2)
+    log_n, _, cte_n = waypoint_scenario((0, 0, 0), 0.0, noise=noise,
+                                        seed=seed if seed is not None else 3)
 
     def summary(log, cte):
         return {
@@ -120,10 +132,24 @@ def waypoint_all():
     fig.tight_layout()
     fig.savefig(OUT / "waypoint_mission.png", dpi=130)
     plt.close(fig)
+    np.savetxt(OUT / "waypoint_log.csv",
+               np.column_stack([log_c["t"], log_c["eta"][:, :3], cte_c]),
+               delimiter=",",
+               header="t,x,y,depth,cross_track_error",
+               comments="")
     return {"with_current": summary(log_c, cte_c), "no_current": summary(log_n, cte_n)}
 
 
 if __name__ == "__main__":
-    metrics = {"step_response": step_scenario(), "waypoint_mission": waypoint_all()}
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-noise", action="store_true",
+                        help="Disable sensor noise in the simulator")
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Random seed (overrides per-scenario defaults)")
+    args = parser.parse_args()
+    metrics = {
+        "step_response": step_scenario(noise=not args.no_noise, seed=args.seed),
+        "waypoint_mission": waypoint_all(noise=not args.no_noise, seed=args.seed),
+    }
     (OUT / "metrics.json").write_text(json.dumps(metrics, indent=2))
     print(json.dumps(metrics, indent=2))
