@@ -5,13 +5,16 @@ from .interfaces import Measurement, Reference
 
 
 class LOSGuidance:
-    def __init__(self, waypoints, cruise=0.5, lookahead=2.0, accept=1.0, finish_radius=0.5):
+    def __init__(self, waypoints, cruise=0.5, lookahead=2.0, accept=1.0, finish_radius=0.5,
+                 max_depth_rate=0.5):
         self.waypoints = [np.array(w, float) for w in waypoints]
         self.cruise, self.lookahead = cruise, lookahead
         self.accept, self.finish_radius = accept, finish_radius
+        self.max_depth_rate = max_depth_rate   # m/s, max depth reference change rate
         self.path = None       # (N+1, 3) once started: start point + waypoints
         self.i = 0             # current segment index
         self.last_heading = 0.0
+        self.last_z_d = None   # tracks previous depth reference for rate limiting
 
     def _segment(self, pos):
         p0, p1 = self.path[self.i], self.path[self.i + 1]
@@ -29,8 +32,6 @@ class LOSGuidance:
             self.last_heading = meas.eta[5]
         n_seg = len(self.path) - 1
 
-        # Advance when within the acceptance radius OR when we have passed the waypoint
-        # along-track (robust to a persistent cross-track offset from currents).
         while True:
             p0, p1, seg, L, d, along, dist = self._segment(pos)
             last = self.i == n_seg - 1
@@ -52,5 +53,13 @@ class LOSGuidance:
         speed = self.cruise * max(0.0, np.cos(err))
         if last:
             speed = min(speed, 0.5 * dist + 0.05)
+
         z_d = p0[2] + (p1[2] - p0[2]) * np.clip(along / L, 0.0, 1.0)
+        if self.last_z_d is None:
+            self.last_z_d = z_d
+        dt = 0.02
+        max_step = self.max_depth_rate * dt
+        z_d = self.last_z_d + np.clip(z_d - self.last_z_d, -max_step, max_step)
+        self.last_z_d = z_d
+
         return Reference(depth=z_d, heading=psi_d, surge=speed, sway=0.0), False

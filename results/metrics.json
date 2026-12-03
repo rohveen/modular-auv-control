@@ -1,32 +1,32 @@
 {
   "step_response": {
     "depth_step_0.5m_to_2.5m": {
-      "rise_time_s": 2.619999999999999,
-      "overshoot_pct": 0.19611232816381108,
-      "settling_time_s": 4.439999999999972,
-      "steady_state_error": -0.0004330511912826083
+      "rise_time_s": 2.6399999999999992,
+      "overshoot_pct": 0.2167008443613172,
+      "settling_time_s": 4.479999999999971,
+      "steady_state_error": 0.0003662744382850427
     },
     "heading_step_0_to_60deg": {
-      "rise_time_s": 1.6600000000000015,
-      "overshoot_pct": 4.393276163885695,
-      "settling_time_s": 6.999999999999917,
-      "steady_state_error": 0.395629082105292
+      "rise_time_s": 1.6400000000000015,
+      "overshoot_pct": 4.174491263953617,
+      "settling_time_s": 6.959999999999918,
+      "steady_state_error": 0.4369531914883788
     },
-    "peak_roll_pitch_deg": 4.940863901346176,
-    "peak_thruster_cmd_N": 30.870047707280186
+    "peak_roll_pitch_deg": 4.956055085327939,
+    "peak_thruster_cmd_N": 30.81868568782498
   },
   "waypoint_mission": {
     "with_current": {
       "mission_time_s": 60.84000000000391,
-      "cross_track_rmse_m": 0.22385722743869235,
-      "cross_track_max_m": 0.4843479479614379,
-      "depth_rmse_vs_ref_m": 0.06553624775939085
+      "cross_track_rmse_m": 0.22392568091856807,
+      "cross_track_max_m": 0.4841109250633133,
+      "depth_rmse_vs_ref_m": 0.06400841735280188
     },
     "no_current": {
       "mission_time_s": 61.30000000000398,
-      "cross_track_rmse_m": 0.13861870226757958,
-      "cross_track_max_m": 0.4030972078537678,
-      "depth_rmse_vs_ref_m": 0.0655489060364654
+      "cross_track_rmse_m": 0.1388417812336276,
+      "cross_track_max_m": 0.40307654228150813,
+      "depth_rmse_vs_ref_m": 0.06389635475461904
     }
   }
 }
