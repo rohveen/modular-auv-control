@@ -21,15 +21,50 @@ class Gains:
     i_limit: dict = field(default_factory=lambda: {"depth": 40.0, "heading": 1.5, "speed": 20.0})
     # integrate only when |error| is inside this zone (m, rad)
     i_zone: dict = field(default_factory=lambda: {"depth": 0.3, "heading": np.radians(20.0)})
+    # heading reference ramp rate (rad/s); None disables the filter
+    heading_rate: float = np.radians(50.0)   # 50 deg/s
+
+
+class HeadingRefFilter:
+    """First-order reference filter: ramps psi_d toward target at max_rate (rad/s).
+
+    Keeps the heading error seen by the PID small throughout the manoeuvre,
+    which prevents the integrator from winding up and the derivative term from
+    kicking hard at the start of a large step.
+    """
+
+    def __init__(self, max_rate: float):
+        self.max_rate = max_rate   # rad/s
+        self.psi_f = None          # filtered heading reference; None until first call
+
+    def reset(self, psi_init: float = 0.0):
+        self.psi_f = psi_init
+
+    def update(self, psi_target: float, dt: float) -> float:
+        if self.psi_f is None:
+            self.psi_f = psi_target
+            return self.psi_f
+        # work in the shortest angular direction
+        err = wrap(psi_target - self.psi_f)
+        max_step = self.max_rate * dt
+        self.psi_f = wrap(self.psi_f + np.clip(err, -max_step, max_step))
+        return self.psi_f
 
 
 class VehicleController:
     def __init__(self, gains=None):
         self.g = gains or Gains()
+        self.heading_filter = (
+            HeadingRefFilter(self.g.heading_rate)
+            if self.g.heading_rate is not None
+            else None
+        )
         self.reset()
 
     def reset(self):
         self.i_depth = self.i_head = self.i_surge = self.i_sway = 0.0
+        if self.heading_filter is not None:
+            self.heading_filter.reset()
 
     @staticmethod
     def _clamp(x, lim):
@@ -48,8 +83,13 @@ class VehicleController:
             self.i_depth = self._clamp(self.i_depth + g.depth[1] * e_z * dt, lim["depth"])
         f_z = g.depth[0] * e_z + self.i_depth - g.depth[2] * z_dot
 
-        # heading -> yaw moment
-        e_psi = wrap(ref.heading - psi)
+        # heading -> yaw moment  (filtered reference reduces overshoot on large steps)
+        psi_d = (
+            self.heading_filter.update(ref.heading, dt)
+            if self.heading_filter is not None
+            else ref.heading
+        )
+        e_psi = wrap(psi_d - psi)
         if abs(e_psi) < g.i_zone["heading"]:
             self.i_head = self._clamp(self.i_head + g.heading[1] * e_psi * dt, lim["heading"])
         n = g.heading[0] * e_psi + self.i_head - g.heading[2] * psi_dot
