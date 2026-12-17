@@ -40,7 +40,6 @@ def step_scenario(noise=True, seed=1):
               depth_filter=kf)
     t = log["t"]
     heading_deg = np.degrees(np.unwrap(log["eta"][:, 5]))
-    depth_raw = log["eta"][:, 2]
     metrics = {
         "depth_step_0.5m_to_2.5m": step_metrics(t, log["eta"][:, 2], z0, z1, t_step),
         "heading_step_0_to_60deg": step_metrics(t, heading_deg, 0.0, 60.0, t_step),
@@ -50,8 +49,9 @@ def step_scenario(noise=True, seed=1):
 
     fig, ax = plt.subplots(2, 2, figsize=(11, 7), sharex=True)
     ax[0, 0].plot(t, log["ref_depth"], "k--", label="reference")
-    ax[0, 0].plot(t, log["depth_raw"], color="tab:blue", alpha=0.35, lw=1, label="raw depth")
-    ax[0, 0].plot(t, depth_raw, color="tab:orange", lw=1.8, label="filtered depth")
+    ax[0, 0].plot(t, log["depth_raw"], color="tab:blue", alpha=0.35, lw=1, label="measured depth")
+    ax[0, 0].plot(t, log["depth_est"], color="tab:orange", lw=1.5, label="Kalman estimate")
+    ax[0, 0].plot(t, log["eta"][:, 2], color="k", lw=0.8, label="true depth")
     ax[0, 0].set(ylabel="depth [m]", title="Depth step")
     ax[0, 1].plot(t, np.degrees(log["ref_heading"]), "k--", label="reference")
     ax[0, 1].plot(t, heading_deg, label="heading")
@@ -76,11 +76,11 @@ def step_scenario(noise=True, seed=1):
     fig.savefig(OUT / "step_response.png", dpi=130)
     plt.close(fig)
     np.savetxt(OUT / "step_log.csv",
-               np.column_stack([t, log["depth_raw"], log["eta"][:, 2],
+               np.column_stack([t, log["depth_raw"], log["depth_est"], log["eta"][:, 2],
                                 np.degrees(log["ref_heading"]),
                                 heading_deg]),
                delimiter=",",
-               header="t,depth_raw,depth_true,ref_heading_deg,heading_deg",
+               header="t,depth_raw,depth_est,depth_true,ref_heading_deg,heading_deg",
                comments="")
     return metrics
 

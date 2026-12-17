@@ -1,6 +1,7 @@
 import numpy as np
 
-from auv.controller import VehicleController
+from auv.estimator import DepthKalmanFilter
+from auv.controller import HeadingRefFilter, VehicleController
 from auv.frames import rot_zyx, wrap
 from auv.interfaces import Reference
 from auv.sim import run
@@ -62,3 +63,48 @@ def test_depth_hold_converges_with_current_and_noise():
               lambda m: (Reference(depth=2.0, heading=0.0), False), 30.0)
     assert abs(log["eta"][-1, 2] - 2.0) < 0.05
     assert np.max(np.abs(log["eta"][:, 3:5])) < np.radians(10)
+
+
+def test_heading_filter_starts_from_measured_heading():
+    f = HeadingRefFilter(max_rate=np.radians(50.0))
+    # first update after construction: state is taken from the measurement, then moves toward target
+    out = f.update(np.radians(90.0), np.radians(90.0), 0.02)
+    assert np.isclose(out, np.radians(90.0))
+    f.reset()
+    assert f.psi_f is None
+    # after reset it re-initialises from the new measurement, not from a stale value or zero
+    out = f.update(np.radians(10.0), np.radians(-45.0), 0.02)
+    assert np.isclose(out, np.radians(-45.0) + np.radians(50.0) * 0.02)
+
+
+def test_heading_filter_takes_shortest_way_around():
+    f = HeadingRefFilter(max_rate=np.radians(50.0))
+    out = f.update(np.radians(-170.0), np.radians(170.0), 0.1)  # 20 deg apart across +-180
+    assert np.isclose(out, wrap(np.radians(170.0) + np.radians(5.0)))
+
+
+def test_heading_hold_from_nonzero_heading_does_not_swing():
+    # regression: the filter used to start at 0 deg, so holding 90 deg dragged the vehicle to ~50 deg
+    psi0 = np.pi / 2
+    v = SimulatedVehicle(seed=1, eta0=[0, 0, 1.0, 0, 0, psi0])
+    log = run(v, VehicleController(), ThrusterConfig(),
+              lambda m: (Reference(depth=1.0, heading=psi0), False), 10.0)
+    err = np.degrees(np.abs(wrap(log["eta"][:, 5] - psi0)))
+    assert err.max() < 1.0
+
+
+def test_log_separates_measured_estimated_and_true_depth():
+    def go(filt):
+        v = SimulatedVehicle(seed=3, eta0=[0, 0, 1.0, 0, 0, 0])
+        return run(v, VehicleController(), ThrusterConfig(),
+                   lambda m: (Reference(depth=1.0, heading=0.0), False), 5.0, depth_filter=filt)
+
+    log = go(DepthKalmanFilter(q=0.001, r=0.05))
+    true = log["eta"][:, 2]
+    assert not np.allclose(log["depth_est"], true)              # the estimate is not the true state
+    assert not np.allclose(log["depth_est"], log["depth_raw"])  # nor the raw measurement
+    # the filter smooths: estimate scatter is below measurement scatter
+    assert np.std(np.diff(log["depth_est"])) < np.std(np.diff(log["depth_raw"]))
+    # without a filter the controller sees the raw measurement
+    log0 = go(None)
+    assert np.array_equal(log0["depth_est"], log0["depth_raw"])

@@ -26,24 +26,27 @@ class Gains:
 
 
 class HeadingRefFilter:
-    """First-order reference filter: ramps psi_d toward target at max_rate (rad/s).
+    """Rate limiter on the heading reference: moves psi_f toward the target at max_rate (rad/s).
 
     Keeps the heading error seen by the PID small throughout the manoeuvre,
     which prevents the integrator from winding up and the derivative term from
     kicking hard at the start of a large step.
+
+    The filter state starts from the *measured* heading on the first update after
+    reset(), so a vehicle that is already pointing where it is told to point
+    sees no reference motion at all.
     """
 
     def __init__(self, max_rate: float):
         self.max_rate = max_rate   # rad/s
-        self.psi_f = None          # filtered heading reference; None until first call
+        self.psi_f = None          # filtered heading reference; None until first update
 
-    def reset(self, psi_init: float = 0.0):
-        self.psi_f = psi_init
+    def reset(self):
+        self.psi_f = None
 
-    def update(self, psi_target: float, dt: float) -> float:
+    def update(self, psi_target: float, psi_meas: float, dt: float) -> float:
         if self.psi_f is None:
-            self.psi_f = psi_target
-            return self.psi_f
+            self.psi_f = wrap(psi_meas)
         # work in the shortest angular direction
         err = wrap(psi_target - self.psi_f)
         max_step = self.max_rate * dt
@@ -85,7 +88,7 @@ class VehicleController:
 
         # heading -> yaw moment  (filtered reference reduces overshoot on large steps)
         psi_d = (
-            self.heading_filter.update(ref.heading, dt)
+            self.heading_filter.update(ref.heading, psi, dt)
             if self.heading_filter is not None
             else ref.heading
         )
