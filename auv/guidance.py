@@ -15,6 +15,7 @@ class LOSGuidance:
         self.i = 0             # current segment index
         self.last_heading = 0.0
         self.last_z_d = None   # tracks previous depth reference for rate limiting
+        self.last_t = None     # time of the previous update, to get the real step size
 
     def _segment(self, pos):
         p0, p1 = self.path[self.i], self.path[self.i + 1]
@@ -25,7 +26,19 @@ class LOSGuidance:
         dist = np.linalg.norm(p1[:2] - pos[:2])
         return p0, p1, seg, L, d, along, dist
 
+    def _limited_depth(self, z_target, dt):
+        """Move the depth reference toward z_target by at most max_depth_rate * dt."""
+        if self.last_z_d is None:
+            self.last_z_d = z_target
+        max_step = self.max_depth_rate * dt
+        self.last_z_d += float(np.clip(z_target - self.last_z_d, -max_step, max_step))
+        return self.last_z_d
+
     def update(self, meas: Measurement):
+        # step size comes from the measurement timestamps, so the depth rate limit holds for
+        # any loop rate (a real vehicle's loop is neither exactly periodic nor 50 Hz)
+        dt = 0.0 if self.last_t is None else max(0.0, meas.t - self.last_t)
+        self.last_t = meas.t
         pos = meas.eta[:3]
         if self.path is None:
             self.path = np.vstack([pos, *self.waypoints])
@@ -37,7 +50,7 @@ class LOSGuidance:
             last = self.i == n_seg - 1
             if last:
                 if dist < self.finish_radius or along > L:
-                    return Reference(depth=p1[2], heading=self.last_heading), True
+                    return Reference(depth=self._limited_depth(p1[2], dt), heading=self.last_heading), True
                 break
             if dist < self.accept or along > L:
                 self.i += 1
@@ -54,12 +67,6 @@ class LOSGuidance:
         if last:
             speed = min(speed, 0.5 * dist + 0.05)
 
-        z_d = p0[2] + (p1[2] - p0[2]) * np.clip(along / L, 0.0, 1.0)
-        if self.last_z_d is None:
-            self.last_z_d = z_d
-        dt = 0.02
-        max_step = self.max_depth_rate * dt
-        z_d = self.last_z_d + np.clip(z_d - self.last_z_d, -max_step, max_step)
-        self.last_z_d = z_d
+        z_d = self._limited_depth(p0[2] + (p1[2] - p0[2]) * np.clip(along / L, 0.0, 1.0), dt)
 
         return Reference(depth=z_d, heading=psi_d, surge=speed, sway=0.0), False

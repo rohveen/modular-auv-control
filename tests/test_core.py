@@ -3,7 +3,8 @@ import numpy as np
 from auv.estimator import DepthKalmanFilter
 from auv.controller import HeadingRefFilter, VehicleController
 from auv.frames import rot_zyx, wrap
-from auv.interfaces import Reference
+from auv.guidance import LOSGuidance
+from auv.interfaces import Measurement, Reference
 from auv.sim import run
 from auv.thrusters import ThrusterConfig
 from auv.vehicle import SimulatedVehicle, VehicleParams, restoring
@@ -131,3 +132,28 @@ def test_depth_filter_starts_from_first_sample_and_resets():
     f.update(3.1, 0.02)
     f.reset()
     assert f.update(1.0, 0.02) == 1.0
+
+
+def _meas(t, x, z=0.0):
+    return Measurement(t=t, eta=np.array([x, 0.0, z, 0.0, 0.0, 0.0]), nu=np.zeros(6))
+
+
+def test_depth_reference_rate_limit_uses_the_real_time_step():
+    g = LOSGuidance([(100.0, 0.0, 5.0)], max_depth_rate=0.5)
+    g.update(_meas(0.0, 0.0))                  # start of the leg: reference starts at the current depth, 0 m
+    ref, _ = g.update(_meas(0.1, 50.0))        # target depth jumps to 2.5 m; 0.1 s elapsed -> 0.05 m allowed
+    assert np.isclose(ref.depth, 0.05)
+    ref, _ = g.update(_meas(0.3, 50.0))        # 0.2 s elapsed -> 0.1 m more
+    assert np.isclose(ref.depth, 0.15)
+    ref, _ = g.update(_meas(0.3, 50.0))        # no time elapsed -> no movement
+    assert np.isclose(ref.depth, 0.15)
+    ref, _ = g.update(_meas(0.2, 50.0))        # clock stepping backwards must not move it either
+    assert np.isclose(ref.depth, 0.15)
+
+
+def test_depth_reference_never_exceeds_rate_limit_in_closed_loop():
+    wps = [(8, 0, 2.0), (8, 8, 3.0)]
+    g = LOSGuidance(wps, max_depth_rate=0.3)
+    v = SimulatedVehicle(seed=5, dt=0.05, eta0=[0, 0, 0.5, 0, 0, 0])   # not the default 0.02 s
+    log = run(v, VehicleController(), ThrusterConfig(), g.update, 60.0)
+    assert np.abs(np.diff(log["ref_depth"])).max() <= 0.3 * 0.05 + 1e-9
