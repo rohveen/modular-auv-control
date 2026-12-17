@@ -99,7 +99,7 @@ def test_log_separates_measured_estimated_and_true_depth():
         return run(v, VehicleController(), ThrusterConfig(),
                    lambda m: (Reference(depth=1.0, heading=0.0), False), 5.0, depth_filter=filt)
 
-    log = go(DepthKalmanFilter(q=0.001, r=0.05))
+    log = go(DepthKalmanFilter(q=0.03, r=1e-4))
     true = log["eta"][:, 2]
     assert not np.allclose(log["depth_est"], true)              # the estimate is not the true state
     assert not np.allclose(log["depth_est"], log["depth_raw"])  # nor the raw measurement
@@ -108,3 +108,26 @@ def test_log_separates_measured_estimated_and_true_depth():
     # without a filter the controller sees the raw measurement
     log0 = go(None)
     assert np.array_equal(log0["depth_est"], log0["depth_raw"])
+
+
+def test_depth_filter_tracks_a_ramp_without_lag_and_estimates_rate():
+    f = DepthKalmanFilter(q=0.03, r=1e-4)
+    for k in range(500):
+        est = f.update(0.5 + 0.4 * k * 0.02, 0.02)   # noiseless 0.4 m/s descent
+    assert abs(est - (0.5 + 0.4 * 499 * 0.02)) < 1e-3
+    assert abs(f.rate - 0.4) < 1e-3
+
+
+def test_depth_filter_reduces_sensor_noise_on_constant_depth():
+    rng = np.random.default_rng(0)
+    f = DepthKalmanFilter(q=0.03, r=1e-4)
+    est = np.array([f.update(2.0 + rng.normal(0.0, 0.01), 0.02) for _ in range(3000)])
+    assert np.sqrt(np.mean((est[500:] - 2.0) ** 2)) < 0.5 * 0.01
+
+
+def test_depth_filter_starts_from_first_sample_and_resets():
+    f = DepthKalmanFilter()
+    assert f.update(3.0, 0.02) == 3.0
+    f.update(3.1, 0.02)
+    f.reset()
+    assert f.update(1.0, 0.02) == 1.0

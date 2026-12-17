@@ -16,7 +16,7 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None):
         meas = vehicle.read_state()
         log["depth_raw"].append(meas.eta[2])
         if depth_filter is not None:
-            meas.eta[2] = depth_filter.update(meas.eta[2])
+            meas.eta[2] = depth_filter.update(meas.eta[2], dt)
         log["depth_est"].append(meas.eta[2])  # what the controller actually sees
         ref, done = ref_fn(meas)
         tau = controller.update(meas, ref, dt)

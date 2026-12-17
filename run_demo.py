@@ -35,7 +35,7 @@ def step_scenario(noise=True, seed=1):
         on = m.t >= t_step
         return Reference(depth=z1 if on else z0, heading=psi1 if on else 0.0), False
 
-    kf = DepthKalmanFilter(q=0.001, r=0.05)
+    kf = DepthKalmanFilter(q=0.03, r=veh.sigma[2] ** 2)  # r from the simulator's real depth noise
     log = run(veh, VehicleController(), ThrusterConfig(), ref_fn, 40.0,
               depth_filter=kf)
     t = log["t"]
