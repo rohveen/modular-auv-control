@@ -5,6 +5,7 @@ from auv.controller import HeadingRefFilter, VehicleController
 from auv.frames import rot_zyx, wrap
 from auv.guidance import LOSGuidance
 from auv.interfaces import Measurement, Reference
+from auv.scenarios import CURRENT, GUST, run_mission, run_step
 from auv.sim import run
 from auv.thrusters import ThrusterConfig
 from auv.vehicle import SimulatedVehicle, VehicleParams, restoring
@@ -157,3 +158,27 @@ def test_depth_reference_never_exceeds_rate_limit_in_closed_loop():
     v = SimulatedVehicle(seed=5, dt=0.05, eta0=[0, 0, 0.5, 0, 0, 0])   # not the default 0.02 s
     log = run(v, VehicleController(), ThrusterConfig(), g.update, 60.0)
     assert np.abs(np.diff(log["ref_depth"])).max() <= 0.3 * 0.05 + 1e-9
+
+
+def test_step_scenario_is_reproducible_by_default():
+    # regression: the default seed used to be overridden with None, so every run was different
+    _, a = run_step()
+    _, b = run_step()
+    _, c = run_step(seed=7)
+    assert a == b
+    assert a != c
+
+
+def test_reference_step_scenario_meets_its_documented_performance():
+    _, m = run_step()
+    d, h = m["depth_step_0.5m_to_2.5m"], m["heading_step_0_to_60deg"]
+    assert d["overshoot_pct"] < 1.0 and d["settling_time_s"] < 6.0 and abs(d["steady_state_error"]) < 0.01
+    assert h["overshoot_pct"] < 8.0 and h["settling_time_s"] < 10.0 and abs(h["steady_state_error"]) < 1.0
+    assert m["peak_roll_pitch_deg"] < 10.0 and m["peak_thruster_cmd_N"] < ThrusterConfig().max_thrust
+
+
+def test_waypoint_mission_completes_and_tracks_the_path():
+    log, _, cte, s = run_mission(CURRENT, GUST)
+    assert s["mission_time_s"] < 120.0           # finished long before the 250 s cap
+    assert s["cross_track_rmse_m"] < 0.35 and cte.max() < 0.8
+    assert np.abs(np.diff(log["ref_depth"])).max() <= 0.5 * 0.02 + 1e-9   # depth reference never steps

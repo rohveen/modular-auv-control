@@ -12,40 +12,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from auv.controller import VehicleController
-from auv.guidance import LOSGuidance
-from auv.interfaces import Reference
-from auv.sim import cross_track_error, run, step_metrics
-from auv.thrusters import NAMES, ThrusterConfig
-from auv.vehicle import SimulatedVehicle
-from auv.estimator import DepthKalmanFilter
+from auv.scenarios import CURRENT, GUST, MISSION_SEEDS, run_mission, run_step
+from auv.thrusters import NAMES
 
 OUT = Path(__file__).parent / "results"
 OUT.mkdir(exist_ok=True)
-CURRENT = (0.15, -0.10, 0.0)   # m/s, world frame (~0.18 m/s)
-GUST = 0.05
 
 
-def step_scenario(noise=True, seed=1):
-    z0, z1, psi1, t_step = 0.5, 2.5, np.radians(60.0), 1.0
-    veh = SimulatedVehicle(current=CURRENT, gust_amp=GUST, seed=seed, noise=noise,
-                           eta0=[0, 0, z0, 0, 0, 0])
-
-    def ref_fn(m):
-        on = m.t >= t_step
-        return Reference(depth=z1 if on else z0, heading=psi1 if on else 0.0), False
-
-    kf = DepthKalmanFilter(q=0.03, r=veh.sigma[2] ** 2)  # r from the simulator's real depth noise
-    log = run(veh, VehicleController(), ThrusterConfig(), ref_fn, 40.0,
-              depth_filter=kf)
+def step_scenario(noise=True, seed=None):
+    log, metrics = run_step(noise=noise, seed=seed)
     t = log["t"]
     heading_deg = np.degrees(np.unwrap(log["eta"][:, 5]))
-    metrics = {
-        "depth_step_0.5m_to_2.5m": step_metrics(t, log["eta"][:, 2], z0, z1, t_step),
-        "heading_step_0_to_60deg": step_metrics(t, heading_deg, 0.0, 60.0, t_step),
-        "peak_roll_pitch_deg": float(np.degrees(np.max(np.abs(log["eta"][:, 3:5])))),
-        "peak_thruster_cmd_N": float(np.max(np.abs(log["u_cmd"]))),
-    }
 
     fig, ax = plt.subplots(2, 2, figsize=(11, 7), sharex=True)
     ax[0, 0].plot(t, log["ref_depth"], "k--", label="reference")
@@ -85,30 +62,11 @@ def step_scenario(noise=True, seed=1):
     return metrics
 
 
-def waypoint_scenario(current, gust, noise=True, seed=2):
-    wps = [(8, 0, 2.0), (8, 8, 2.0), (0, 8, 3.0), (0, 0, 3.0)]
-    veh = SimulatedVehicle(current=current, gust_amp=gust, seed=seed, noise=noise,
-                           eta0=[0, 0, 0.5, 0, 0, 0])
-    guid = LOSGuidance(wps, cruise=0.5, lookahead=2.0)
-    log = run(veh, VehicleController(), ThrusterConfig(), guid.update, 250.0)
-    xy = log["eta"][:, :2]
-    cte = cross_track_error(xy, guid.path[:, :2])
-    return log, guid.path, cte
-
-
 def waypoint_all(noise=True, seed=None):
-    log_c, path, cte_c = waypoint_scenario(CURRENT, GUST, noise=noise,
-                                           seed=seed if seed is not None else 2)
-    log_n, _, cte_n = waypoint_scenario((0, 0, 0), 0.0, noise=noise,
-                                        seed=seed if seed is not None else 3)
-
-    def summary(log, cte):
-        return {
-            "mission_time_s": float(log["t"][-1]),
-            "cross_track_rmse_m": float(np.sqrt(np.mean(cte ** 2))),
-            "cross_track_max_m": float(cte.max()),
-            "depth_rmse_vs_ref_m": float(np.sqrt(np.mean((log["eta"][:, 2] - log["ref_depth"]) ** 2))),
-        }
+    log_c, path, cte_c, sum_c = run_mission(CURRENT, GUST, noise=noise,
+                                            seed=MISSION_SEEDS["current"] if seed is None else seed)
+    log_n, _, cte_n, sum_n = run_mission((0, 0, 0), 0.0, noise=noise,
+                                         seed=MISSION_SEEDS["still"] if seed is None else seed)
 
     fig, ax = plt.subplots(1, 3, figsize=(15, 4.8))
     ax[0].plot(path[:, 1], path[:, 0], "k--", marker="o", label="planned path")
@@ -137,7 +95,7 @@ def waypoint_all(noise=True, seed=None):
                delimiter=",",
                header="t,x,y,depth,cross_track_error",
                comments="")
-    return {"with_current": summary(log_c, cte_c), "no_current": summary(log_n, cte_n)}
+    return {"with_current": sum_c, "no_current": sum_n}
 
 
 if __name__ == "__main__":
@@ -145,7 +103,7 @@ if __name__ == "__main__":
     parser.add_argument("--no-noise", action="store_true",
                         help="Disable sensor noise in the simulator")
     parser.add_argument("--seed", type=int, default=None,
-                        help="Random seed (overrides per-scenario defaults)")
+                        help="Noise seed for every scenario (default: fixed per-scenario seeds, so runs are reproducible)")
     args = parser.parse_args()
     metrics = {
         "step_response": step_scenario(noise=not args.no_noise, seed=args.seed),

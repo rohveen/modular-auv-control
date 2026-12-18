@@ -60,3 +60,53 @@ raw signal shows visible measurement noise while the filtered line is
 noticeably smoother.
 
 Next: compare filter lag vs noise rejection at different Q/R ratios.
+
+Correction (added 2026-12-18, entry above left as written): the "36 s vs 5 s" comparison used different
+noise levels (0.15 m without the filter, 0.01 m with it), so it did not show what the filter does.
+The like-for-like comparison is in the 2026-12-18 entry below.
+
+## 2026-12-18 - Validation pass (roadmap step 1)
+
+Checked the Python simulation against its own claims before building anything on it. Four bugs fixed, two
+earlier claims corrected, all numbers re-measured over 20 noise seeds with the scripts in `experiments/`.
+
+**Bugs fixed (each has a regression test)**
+- The heading filter started from 0 deg instead of the measured heading. Starting at 90 deg and told to hold 90 deg, the vehicle swung to 50.3 deg; it now stays within 0.1 deg (480de3c).
+- The step plot's "filtered depth" line was the true depth. `run()` now logs what the controller actually sees (`depth_est`) and the plot shows measured, estimated and true depth (480de3c).
+- The guidance depth limiter hard-coded `dt = 0.02`, and the mission-complete branch skipped the limiter. It now takes `dt` from the measurement timestamps and both paths share one limiter (fe4e37c).
+- `run_demo.py` passed `seed=None` to the step scenario, so every run produced different numbers. Defaults are fixed now: two runs give byte-identical `metrics.json`. The scenarios moved to `auv/scenarios.py` so the demo, tests and experiments share one definition.
+
+**Depth filter re-evaluated** (`experiments/depth_filter_comparison.py`, 20 seeds, mean values; simulator depth noise 0.01 m)
+
+| Variant | Depth estimate error (m) | ... while moving (m) | Settling (s) | Overshoot (%) | Vertical thrust jitter (N/step) |
+|---|---|---|---|---|---|
+| raw, no filter | 0.0100 | 0.0100 | 5.00 | 0.38 | 0.263 |
+| scalar, r = 0.05 (the old demo setting) | 0.0237 | 0.0608 | 4.47 | 0.22 | 0.203 |
+| scalar, r matched to the sensor | 0.0070 | 0.0087 | 4.95 | 0.37 | 0.221 |
+| 2-state (depth + rate), r matched | 0.0049 | 0.0064 | 5.01 | 0.39 | 0.205 |
+
+- The old filter used `r = 0.05` against a real sensor variance of `1e-4` (500 times too large). It lagged about 6 cm behind the true depth while moving, and its whole-run estimate error was worse than the raw measurement.
+- Its better settling and overshoot were not an estimation benefit. Raising the depth kp with raw measurements and no filter gives the same kind of improvement, and more of it (kp 75 settles in 3.97 s with 0.18 % overshoot); the filter's lag acted like extra loop gain.
+- The 2-state filter has half the raw estimate error, no lag in motion, and 22 % less thruster jitter, with step response unchanged. It replaced the scalar filter (b0bb28a).
+- At 0.01 m noise the absolute gains are millimetres, because raw depth is already good. The case for the filter is a noisier real sensor and a vehicle with no velocity sensor: from depth alone the filter's rate estimate has 0.043 m/s RMS error against 0.353 m/s for differencing the raw depth (a one-off check, not in `experiments/`).
+
+**The "36 s vs 5 s" claim, like for like** (`--noise-sweep`, raw against the 2-state filter with `r` set to the sensor variance, 20 seeds)
+
+| Depth sensor noise | Estimate error raw -> filter (m) | Settling raw -> filter (s) | Vertical thrust jitter raw -> filter (N/step) |
+|---|---|---|---|
+| 0.01 m | 0.0100 -> 0.0049 | 5.00 -> 5.01 | 0.263 -> 0.205 |
+| 0.05 m | 0.0498 -> 0.0181 | 5.02 -> 5.09 | 0.863 -> 0.218 |
+| 0.15 m | 0.1494 -> 0.0439 | 12.9 -> 20.0 | 2.526 -> 0.248 |
+
+The filter's real effect is noise rejection: at 0.15 m noise the estimate error falls 71 % and the thruster jitter 90 %. It does not improve settling time. At 0.15 m the settling time is erratic (standard deviation across seeds above 11 s for both rows), because it is the last time the true depth leaves a +/-0.04 m band, and noisy runs keep re-leaving it. The 36 s was a single run. The reason the filtered settling is longer at 0.15 m was not investigated.
+
+**Heading reference filter: a claim corrected.** The commit message of f547582 said the filter reduced heading overshoot "from ~15%". No such measurement existed. Over 20 seeds the heading step overshoots 4.2 % without the filter and 5.3 % with it (50 deg/s), and settles in 7.0 s against 7.9 s. What the filter does is cut peak yaw torque by 83 % (4.1 to 0.7 N m) and improve the waypoint mission: cross-track RMS 0.225 to 0.192 m with current, 0.144 to 0.104 m without. 50 deg/s stays as the default on that evidence. Details in `docs/tuning.md`.
+
+**Heading kp sweep re-run** on the current code (details in `docs/tuning.md`). The conclusion stands (a higher kp improves the step and worsens mission RMS), with two changes: the worst-case error with current improves slightly instead of worsening, and settling time falls smoothly instead of jumping. One of the two guessed causes is ruled out (it is not sensor noise: the same trend appears with noise off). The other is supported but not explained: most of the extra error is near the waypoint corners.
+
+**Housekeeping**
+- README regenerated from fresh results and its stale statements removed (no estimator; depth reference stepping at waypoints; test count).
+- `docs/tuning.md` re-run; units comment added above every gain in `Gains`; `docs/architecture.md` updated for the estimator.
+- `DAILY_TASKS.md` removed. Its open items are GitHub issues now.
+
+Next: roadmap step 2, the C++ control core with parity tests. Depth-gain retuning and using the filter's rate estimate in the controller are open issues.

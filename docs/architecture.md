@@ -9,6 +9,7 @@ The stack follows the guidance, navigation and control (GNC) split used in marin
    |  read_state()
    v
  Measurement  (t, eta = position and angles, nu = velocities)
+   |  run() swaps the measured depth for the Kalman estimate (auv/estimator.py)
    |
    +--> Guidance (LOS) -----> Reference (depth, heading, surge, sway)
    |                              |
@@ -28,10 +29,10 @@ The stack follows the guidance, navigation and control (GNC) split used in marin
 | Part | File | Status |
 |---|---|---|
 | Guidance: decides where to go (heading and speed from waypoints) | `auv/guidance.py` | done |
-| Navigation: estimates where the vehicle is from noisy sensors | planned | not started |
+| Navigation: estimates where the vehicle is from noisy sensors | `auv/estimator.py` | depth only (2-state Kalman filter); everything else is read directly |
 | Control: turns the reference into forces, then thruster commands | `auv/controller.py`, `auv/thrusters.py` | done |
 
-Navigation is the missing piece. At the moment the controller reads the sensor values directly, and the simulator even provides x/y position, which a low-cost vehicle will not have. The estimator will sit between `read_state()` and guidance/controller, taking raw measurements in and giving a cleaner estimate of the same shape out.
+Navigation is only partly built. `auv/estimator.py` holds a two-state Kalman filter (depth and depth rate). `run()` in `auv/sim.py` applies it to the depth measurement before guidance and the controller see it, through the optional `depth_filter` argument. Every other state is still read straight from the sensors, and the simulator still provides x/y position, which a low-cost vehicle will not have. A full estimator (an EKF over IMU, pressure and an optional DVL) is planned and will replace this one.
 
 ## The hardware boundary
 
@@ -46,5 +47,8 @@ Navigation is the missing piece. At the moment the controller reads the sensor v
 | `auv/controller.py` | depth, heading, attitude and speed loops |
 | `auv/guidance.py` | line-of-sight waypoint following |
 | `auv/frames.py` | rotation matrices and angle wrapping (see `docs/frames.md`) |
+| `auv/estimator.py` | depth Kalman filter (depth and depth rate from a pressure reading) |
 | `auv/sim.py` | closed-loop runner and metrics |
-| `run_demo.py` | scenarios, plots and `metrics.json` |
+| `auv/scenarios.py` | the reference step and mission scenarios, with no plotting (shared by the demo, tests and experiments) |
+| `run_demo.py` | runs the scenarios, writes plots and `metrics.json` |
+| `experiments/` | reproducible studies: depth filter comparison, single-gain sweeps |

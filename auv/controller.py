@@ -13,16 +13,22 @@ from .interfaces import Measurement, Reference
 
 @dataclass
 class Gains:
-    depth: tuple = (60.0, 8.0, 70.0)      # kp, ki, kd   [N/m, N/(m s), N s/m]
-    heading: tuple = (4.0, 0.8, 3.0)      # kp, ki, kd   [Nm/rad, ...]
-    attitude: tuple = (4.0, 1.5)          # kp, kd  (roll & pitch leveling)
-    surge: tuple = (40.0, 10.0)           # kp, ki  [N s/m]
+    # depth loop: kp [N/m], ki [N/(m s)], kd [N s/m]
+    depth: tuple = (60.0, 8.0, 70.0)
+    # heading loop: kp [N m/rad], ki [N m/(rad s)], kd [N m s/rad]
+    heading: tuple = (4.0, 0.8, 3.0)
+    # roll and pitch leveling: kp [N m/rad], kd [N m s/rad]
+    attitude: tuple = (4.0, 1.5)
+    # body-frame surge speed loop: kp [N s/m], ki [N/m]
+    surge: tuple = (40.0, 10.0)
+    # body-frame sway speed loop: kp [N s/m], ki [N/m]
     sway: tuple = (40.0, 10.0)
+    # integrator clamps: depth [N], heading [N m], speed loops [N]
     i_limit: dict = field(default_factory=lambda: {"depth": 40.0, "heading": 1.5, "speed": 20.0})
-    # integrate only when |error| is inside this zone (m, rad)
+    # integrate only when |error| is inside this zone: depth [m], heading [rad]
     i_zone: dict = field(default_factory=lambda: {"depth": 0.3, "heading": np.radians(20.0)})
-    # heading reference ramp rate (rad/s); None disables the filter
-    heading_rate: float = np.radians(50.0)   # 50 deg/s
+    # heading reference rate limit [rad/s]; None disables the filter
+    heading_rate: float = np.radians(50.0)
 
 
 class HeadingRefFilter:
