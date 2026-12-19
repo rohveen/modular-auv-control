@@ -1,0 +1,60 @@
+# Building and testing the C++ core
+
+The C++ code (`cpp/`) is the controller core that will run on the vehicle. Python keeps the
+dynamics, scenarios and plots. The two are tied together by **parity tests**: the Python simulator
+writes logs (`docs/log_format.md`), and the C++ code replays the same inputs and must reproduce
+Python's outputs.
+
+What exists so far: the thruster allocator (`cpp/src/allocator.cpp`) and a reader for the log
+format (`cpp/src/log.cpp`). The controller and guidance follow.
+
+## What the tests check
+
+| Test | What it proves |
+|---|---|
+| `Allocator.*` | Geometry, zero input, pure heave, exact reproduction of a feasible request, saturation scales all thrusters by one common factor |
+| `LogFormat.*` | C++ column offsets match the Python column names; foreign or wrong-version files are rejected |
+| `AllocatorParity.StepScenario`, `.WaypointMission` | For every logged step of the two standard runs, C++ `allocate(tau)` equals Python's logged thrust commands to 1e-9 N |
+| `AllocatorParity.RandomRequestsIncludingSaturated` | Same comparison on 2000 random requests, over 300 of them beyond the 40 N limit (the standard scenarios never saturate, so this is the only test of that branch against Python) |
+
+The `make_parity_traces` test runs first and asks Python to write the logs into `build/traces/`.
+
+## Route 1: GitHub Actions (nothing to install)
+
+Push a branch or open a pull request. The `cpp` job in `.github/workflows/tests.yml` builds in
+Release, runs all tests, then rebuilds and reruns with AddressSanitizer and UBSan. Results appear
+under the repository's Actions tab.
+
+## Route 2: GitHub Codespaces (cloud Linux, nothing local)
+
+Open the repository in a Codespace, then in its terminal:
+
+    sudo apt-get update && sudo apt-get install -y libeigen3-dev ninja-build
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build
+    ctest --test-dir build --output-on-failure
+
+## Route 3: local Linux, WSL2 or macOS
+
+Same commands as Route 2 (macOS: `brew install eigen cmake ninja`). Needs a C++17 compiler,
+CMake 3.16+ and Python 3 with `numpy` (`pip install -r requirements.txt`).
+
+## Route 4: local Windows with MSVC
+
+Install "Build Tools for Visual Studio" with the C++ workload and CMake, then from a
+"Developer PowerShell":
+
+    cmake -S . -B build -DEigen3_DIR=<folder containing Eigen3Config.cmake>
+    cmake --build build --config Release
+    ctest --test-dir build -C Release --output-on-failure
+
+If Eigen is not installed, CMake downloads it from GitLab (needs network access to gitlab.com).
+GoogleTest is found if installed, otherwise downloaded from GitHub.
+
+## Tolerances
+
+Parity is compared at 1e-9 N. Python and C++ may differ in the last digits (different libraries,
+different platforms; the committed metrics already differ by up to 3e-15 relative between Windows
+and Linux), so exact equality is deliberately not required. Once the controller is ported, the
+closed loop is compared by metrics against the 20-seed spread, not by trajectory, because tiny
+differences are amplified over a long run.
