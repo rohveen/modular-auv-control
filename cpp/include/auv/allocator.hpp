@@ -3,13 +3,9 @@
 // so the direction of the commanded force/torque is preserved.
 #pragma once
 
-#include <Eigen/Dense>
+#include "auv/types.hpp"
 
 namespace auv {
-
-using Vec6 = Eigen::Matrix<double, 6, 1>;
-using Vec8 = Eigen::Matrix<double, 8, 1>;
-using Mat6x8 = Eigen::Matrix<double, 6, 8>;
 
 // Thruster order: H_FR, H_FL, H_RR, H_RL, V_FR, V_FL, V_RR, V_RL (same as auv.thrusters.NAMES).
 Mat6x8 default_B();

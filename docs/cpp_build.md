@@ -5,8 +5,10 @@ dynamics, scenarios and plots. The two are tied together by **parity tests**: th
 writes logs (`docs/log_format.md`), and the C++ code replays the same inputs and must reproduce
 Python's outputs.
 
-What exists so far: the thruster allocator (`cpp/src/allocator.cpp`) and a reader for the log
-format (`cpp/src/log.cpp`). The controller and guidance follow.
+What exists so far: the thruster allocator (`cpp/src/allocator.cpp`), a reader for the log format
+(`cpp/src/log.cpp`), the frame maths (`cpp/src/frames.cpp`) and the cascaded PID controller without
+its heading reference filter (`cpp/src/controller.cpp`, see `docs/cpp_controller.md`). The heading
+filter and the guidance follow.
 
 ## What the tests check
 
@@ -14,6 +16,10 @@ format (`cpp/src/log.cpp`). The controller and guidance follow.
 |---|---|
 | `Allocator.*` | Geometry, zero input, pure heave, exact reproduction of a feasible request, saturation scales all thrusters by one common factor |
 | `LogFormat.*` | C++ column offsets match the Python column names; foreign or wrong-version files are rejected |
+| `Frames.*` | `wrap`, `rot_zyx`, `euler_rate_matrix` on known values (wrap interval, yaw 90 deg points east, orthonormality) |
+| `Controller.*` | Zero error gives zero force; depth force is kp*e + ki*e*dt; integrators clamp at their limits; no windup outside the integration zone; reset; shortest-way heading error; leveling signs |
+| `ControllerParity.StepScenario`, `.WaypointMission` | Replays the logged measurements, references and dt of two Python runs (heading filter off) and reproduces the logged force/torque to 1e-9 (measured difference: about 1e-14) |
+| `ControllerParity.RandomSingleSteps` | 1000 random states (roll/pitch to 0.8 rad, yaw up to 7 rad, depth errors both sides of the integration zone) against Python |
 | `AllocatorParity.StepScenario`, `.WaypointMission` | For every logged step of the two standard runs, C++ `allocate(tau)` equals Python's logged thrust commands to 1e-9 N |
 | `AllocatorParity.RandomRequestsIncludingSaturated` | Same comparison on 2000 random requests, over 300 of them beyond the 40 N limit (the standard scenarios never saturate, so this is the only test of that branch against Python) |
 

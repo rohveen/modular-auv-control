@@ -12,6 +12,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from auv.controller import Gains, VehicleController
+from auv.interfaces import Measurement, Reference
 from auv.logio import write_log
 from auv.scenarios import CURRENT, GUST, run_mission, run_step
 from auv.thrusters import ThrusterConfig
@@ -31,6 +33,25 @@ def write_allocator_cases(path, n=2000, seed=7):
             f.write(",".join(repr(float(v)) for v in row) + "\n")
     return int((np.abs(taus @ cfg.B_pinv.T).max(axis=1) > cfg.max_thrust).sum())
 
+def write_controller_cases(path, n=1000, seed=11):
+    """Single controller steps from a fresh controller at random states (heading filter off).
+    Row: dt, eta(6), nu(6), ref(depth, heading, surge, sway), then the 6 outputs tau."""
+    rng = np.random.default_rng(seed)
+    with open(path, "w") as f:
+        f.write("# controller cases: dt, eta x6, nu x6, ref x4, tau x6\n")
+        for _ in range(n):
+            dt = rng.uniform(0.005, 0.05)
+            eta = np.array([rng.normal(0, 5), rng.normal(0, 5), rng.uniform(0, 5),
+                            rng.uniform(-0.8, 0.8), rng.uniform(-0.8, 0.8), rng.uniform(-7, 7)])
+            nu = rng.normal(size=6) * np.array([0.5, 0.5, 0.3, 0.3, 0.3, 0.5])
+            ref = np.array([eta[2] + rng.choice([0.05, 0.25, 0.6, 2.0]) * rng.choice([-1, 1]),
+                            rng.uniform(-7, 7), rng.uniform(-1, 1), rng.uniform(-1, 1)])
+            tau = VehicleController(Gains(heading_rate=None)).update(
+                Measurement(0.0, eta, nu), Reference(*ref), dt)
+            row = [dt, *eta, *nu, *ref, *tau]
+            f.write(",".join(repr(float(v)) for v in row) + "\n")
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -40,6 +61,12 @@ if __name__ == "__main__":
     write_log(out / "step.csv", step_log)
     mission_log, _, _, _ = run_mission(CURRENT, GUST)
     write_log(out / "mission.csv", mission_log)
+    nofilter = Gains(heading_rate=None)  # the C++ controller has no heading filter yet (step 2c-2)
+    log, _ = run_step(gains=nofilter)
+    write_log(out / "step_nofilter.csv", log)
+    log, _, _, _ = run_mission(CURRENT, GUST, gains=nofilter)
+    write_log(out / "mission_nofilter.csv", log)
+    write_controller_cases(out / "controller_cases.csv")
     saturated = write_allocator_cases(out / "allocator_cases.csv")
     print(f"{saturated} of 2000 allocator cases saturate")
     print(f"wrote {out / 'step.csv'} ({len(step_log['t'])} rows) and {out / 'mission.csv'} ({len(mission_log['t'])} rows)")

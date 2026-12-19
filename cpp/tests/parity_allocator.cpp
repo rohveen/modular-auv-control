@@ -10,17 +10,14 @@
 
 #include "auv/allocator.hpp"
 #include "auv/log.hpp"
+#include "trace_util.hpp"
 
 namespace {
 
-std::string trace(const char* name) {
-  const char* dir = std::getenv("AUV_TRACE_DIR");
-  if (!dir) {
-    ADD_FAILURE() << "AUV_TRACE_DIR is not set. Run these through ctest (it generates the traces), "
-                     "or run tools/make_parity_traces.py and set AUV_TRACE_DIR to its output folder.";
-    return "";
-  }
-  return std::string(dir) + "/" + name;
+std::string sci(double x) {
+  std::ostringstream o;
+  o << std::scientific << x;
+  return o.str();
 }
 
 void expect_allocator_matches(const char* name) {
@@ -33,7 +30,7 @@ void expect_allocator_matches(const char* name) {
     const auv::Vec8 expected = log.vec<8>(i, auv::col::u_cmd);
     worst = std::max(worst, (u - expected).cwiseAbs().maxCoeff());
   }
-  ::testing::Test::RecordProperty("max_abs_difference_N", std::to_string(worst));
+  ::testing::Test::RecordProperty("max_abs_difference_N", sci(worst));
   EXPECT_LT(worst, 1e-9) << name << ": largest difference from Python was " << worst << " N";
 }
 
