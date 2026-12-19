@@ -7,9 +7,12 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None):
 
     "eta"/"nu" are the true simulator states. "depth_raw" is the measured depth and
     "depth_est" is the depth the controller used (the filter output, or the raw
-    measurement when no filter is given).
+    measurement when no filter is given). "meas_eta"/"meas_nu"/"ref_*"/"dt" are the exact
+    inputs of one controller step and "tau"/"u_cmd" its outputs, so a controller can be
+    replayed from the log alone (see docs/log_format.md and auv/logio.py).
     """
-    log = {k: [] for k in ["t", "eta", "nu", "ref_depth", "ref_heading", "ref_surge",
+    log = {k: [] for k in ["t", "dt", "eta", "nu", "meas_eta", "meas_nu",
+                           "ref_depth", "ref_heading", "ref_surge", "ref_sway",
                            "tau", "u_cmd", "u_act", "depth_raw", "depth_est"]}
     dt = vehicle.dt
     while vehicle.t < t_max:
@@ -18,16 +21,20 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None):
         if depth_filter is not None:
             meas.eta[2] = depth_filter.update(meas.eta[2], dt)
         log["depth_est"].append(meas.eta[2])  # what the controller actually sees
+        log["meas_eta"].append(meas.eta.copy())
+        log["meas_nu"].append(meas.nu.copy())
         ref, done = ref_fn(meas)
         tau = controller.update(meas, ref, dt)
         u = allocator.allocate(tau)
         vehicle.send_thrust(u)
         log["t"].append(vehicle.t)
+        log["dt"].append(dt)
         log["eta"].append(vehicle.true_eta)
         log["nu"].append(vehicle.true_nu)
         log["ref_depth"].append(ref.depth)
         log["ref_heading"].append(ref.heading)
         log["ref_surge"].append(ref.surge)
+        log["ref_sway"].append(ref.sway)
         log["tau"].append(tau)
         log["u_cmd"].append(u)
         log["u_act"].append(vehicle.true_thrust)

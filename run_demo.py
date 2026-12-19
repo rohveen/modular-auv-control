@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from auv.logio import write_log
 from auv.scenarios import CURRENT, GUST, MISSION_SEEDS, run_mission, run_step
 from auv.thrusters import NAMES
 
@@ -52,13 +53,7 @@ def step_scenario(noise=True, seed=None):
     fig.tight_layout()
     fig.savefig(OUT / "step_response.png", dpi=130)
     plt.close(fig)
-    np.savetxt(OUT / "step_log.csv",
-               np.column_stack([t, log["depth_raw"], log["depth_est"], log["eta"][:, 2],
-                                np.degrees(log["ref_heading"]),
-                                heading_deg]),
-               delimiter=",",
-               header="t,depth_raw,depth_est,depth_true,ref_heading_deg,heading_deg",
-               comments="")
+    write_log(OUT / "step_log.csv", log)
     return metrics
 
 
@@ -90,11 +85,8 @@ def waypoint_all(noise=True, seed=None):
     fig.tight_layout()
     fig.savefig(OUT / "waypoint_mission.png", dpi=130)
     plt.close(fig)
-    np.savetxt(OUT / "waypoint_log.csv",
-               np.column_stack([log_c["t"], log_c["eta"][:, :3], cte_c]),
-               delimiter=",",
-               header="t,x,y,depth,cross_track_error",
-               comments="")
+    write_log(OUT / "mission_current_log.csv", log_c)
+    write_log(OUT / "mission_still_log.csv", log_n)
     return {"with_current": sum_c, "no_current": sum_n}
 
 

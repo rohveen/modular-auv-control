@@ -182,3 +182,49 @@ def test_waypoint_mission_completes_and_tracks_the_path():
     assert s["mission_time_s"] < 120.0           # finished long before the 250 s cap
     assert s["cross_track_rmse_m"] < 0.35 and cte.max() < 0.8
     assert np.abs(np.diff(log["ref_depth"])).max() <= 0.5 * 0.02 + 1e-9   # depth reference never steps
+
+
+def _short_log(seconds=4.0):
+    from auv.scenarios import default_depth_filter
+    v = SimulatedVehicle(seed=11, eta0=[0, 0, 0.5, 0, 0, 0])
+    ref = lambda m: (Reference(depth=1.5, heading=np.radians(40.0), surge=0.3, sway=0.1), False)
+    return run(v, VehicleController(), ThrusterConfig(), ref, seconds, depth_filter=default_depth_filter(v))
+
+
+def test_log_file_round_trips_exactly(tmp_path):
+    from auv.logio import columns, read_log, write_log
+    log = _short_log()
+    write_log(tmp_path / "run.csv", log)
+    back = read_log(tmp_path / "run.csv")
+    for key in ["t", "dt", "meas_eta", "meas_nu", "ref_depth", "ref_heading", "ref_surge", "ref_sway",
+                "tau", "u_cmd", "u_act", "eta", "nu", "depth_raw"]:
+        assert np.array_equal(back[key], np.asarray(log[key], float)), key
+    assert tmp_path.joinpath("run.csv").read_text().splitlines()[2].split(",") == columns()
+
+
+def test_a_controller_can_be_replayed_from_the_log_alone(tmp_path):
+    # this is what the C++ parity tests rely on: the logged inputs fully determine tau and u_cmd
+    from auv.logio import read_log, write_log
+    write_log(tmp_path / "run.csv", _short_log())
+    log = read_log(tmp_path / "run.csv")
+    ctrl, alloc = VehicleController(), ThrusterConfig()
+    for i in range(len(log["t"])):
+        meas = Measurement(t=log["t"][i], eta=log["meas_eta"][i].copy(), nu=log["meas_nu"][i].copy())
+        ref = Reference(depth=log["ref_depth"][i], heading=log["ref_heading"][i],
+                        surge=log["ref_surge"][i], sway=log["ref_sway"][i])
+        tau = ctrl.update(meas, ref, log["dt"][i])
+        assert np.allclose(tau, log["tau"][i], rtol=0, atol=1e-12)
+        assert np.allclose(alloc.allocate(tau), log["u_cmd"][i], rtol=0, atol=1e-12)
+
+
+def test_read_log_rejects_other_versions_and_schemas(tmp_path):
+    import pytest
+    from auv.logio import read_log, write_log
+    write_log(tmp_path / "ok.csv", _short_log(0.2))
+    text = (tmp_path / "ok.csv").read_text()
+    (tmp_path / "v2.csv").write_text(text.replace("auv-log v1", "auv-log v2", 1))
+    (tmp_path / "cols.csv").write_text(text.replace("tau_X", "tau_Fx", 1))
+    with pytest.raises(ValueError):
+        read_log(tmp_path / "v2.csv")
+    with pytest.raises(ValueError):
+        read_log(tmp_path / "cols.csv")

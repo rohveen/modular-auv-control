@@ -29,6 +29,7 @@ python run_demo.py         # writes results/*.png and results/metrics.json (fixe
 ```
 
 `python run_demo.py --no-noise` turns sensor noise off; `--seed N` uses one noise seed for every scenario.
+Runs are exactly reproducible on one machine. Different machines can differ in the last digits (about 1e-15 relative, from floating-point library differences), so compare numbers to a tolerance, not byte for byte. Each run also writes its full log to `results/*.csv` (not committed) in the format described in `docs/log_format.md`.
 The studies behind the tuning and estimator decisions are in `experiments/` (see below).
 
 ## What is in here
@@ -42,6 +43,7 @@ The studies behind the tuning and estimator decisions are in `experiments/` (see
 | `auv/estimator.py` | Two-state Kalman filter (depth and depth rate) from a pressure reading |
 | `auv/interfaces.py` | **The hardware boundary**: `read_state()`, `send_thrust()`, `advance()` |
 | `auv/sim.py` | Closed-loop runner, step-response and cross-track metrics |
+| `auv/logio.py` | Run log in one shared on-disk format (`docs/log_format.md`) so Python, C++ and hardware runs can be compared and replayed |
 | `auv/scenarios.py` | The reference step and mission scenarios (no plotting), shared by the demo, the tests and the experiments |
 | `experiments/` | Reproducible studies: depth filter comparison, single-gain sweeps |
 
