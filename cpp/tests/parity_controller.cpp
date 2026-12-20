@@ -1,10 +1,11 @@
 // Parity for the controller: replay the inputs (measurement, reference, dt) that the Python
 // simulator logged and compare the commanded force/torque with the logged Python output.
-// The Python traces use heading_rate = None (see tools/make_parity_traces.py).
+// Both configurations are checked: the default gains (heading filter on) and heading_rate = none.
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -21,10 +22,10 @@ std::string sci(double x) {
   return o.str();
 }
 
-void expect_replay_matches(const char* name) {
+void expect_replay_matches(const char* name, const auv::Gains& gains) {
   const auv::Log log = auv::read_log(trace(name));
   ASSERT_GT(log.rows(), 1000);
-  auv::VehicleController controller;  // fresh integrators, like the Python replay
+  auv::VehicleController controller(gains);  // fresh integrators, like the Python replay
   double worst = 0.0;
   for (Eigen::Index i = 0; i < log.rows(); ++i) {
     auv::Measurement meas;
@@ -40,15 +41,14 @@ void expect_replay_matches(const char* name) {
   EXPECT_LT(worst, 1e-9) << name << ": largest tau difference from Python was " << worst;
 }
 
-}  // namespace
+auv::Gains filter_off() {
+  auv::Gains g;
+  g.heading_rate = std::nullopt;
+  return g;
+}
 
-TEST(ControllerParity, StepScenario) { expect_replay_matches("step_nofilter.csv"); }
-TEST(ControllerParity, WaypointMission) { expect_replay_matches("mission_nofilter.csv"); }
-
-// Single steps from a fresh controller at random states: large roll and pitch, any yaw (so the
-// angle wrapping is used), depth errors on both sides of the integration zone, all four references.
-TEST(ControllerParity, RandomSingleSteps) {
-  std::ifstream in(trace("controller_cases.csv"));
+void expect_cases_match(const char* name, const auv::Gains& gains) {
+  std::ifstream in(trace(name));
   ASSERT_TRUE(in.is_open());
   std::string line;
   std::getline(in, line);  // comment line
@@ -68,11 +68,23 @@ TEST(ControllerParity, RandomSingleSteps) {
     const auv::Reference ref{v[13], v[14], v[15], v[16]};
     auv::Vec6 expected;
     for (int i = 0; i < 6; ++i) expected(i) = v[17 + i];
-    auv::VehicleController controller;
+    auv::VehicleController controller(gains);
     const auv::Vec6 tau = controller.update(meas, ref, v[0]);
     worst = std::max(worst, (tau - expected).cwiseAbs().maxCoeff());
     ++rows;
   }
   EXPECT_EQ(rows, 1000);
-  EXPECT_LT(worst, 1e-9) << "largest tau difference from Python was " << worst;
+  EXPECT_LT(worst, 1e-9) << name << ": largest tau difference from Python was " << worst;
 }
+
+}  // namespace
+
+TEST(ControllerParity, StepScenarioWithHeadingFilter) { expect_replay_matches("step.csv", auv::Gains()); }
+TEST(ControllerParity, WaypointMissionWithHeadingFilter) { expect_replay_matches("mission.csv", auv::Gains()); }
+TEST(ControllerParity, StepScenarioWithoutFilter) { expect_replay_matches("step_nofilter.csv", filter_off()); }
+TEST(ControllerParity, WaypointMissionWithoutFilter) { expect_replay_matches("mission_nofilter.csv", filter_off()); }
+
+// Single steps from a fresh controller at random states: large roll and pitch, any yaw (so the
+// angle wrapping is used), depth errors on both sides of the integration zone, all four references.
+TEST(ControllerParity, RandomSingleStepsWithoutFilter) { expect_cases_match("controller_cases.csv", filter_off()); }
+TEST(ControllerParity, RandomSingleStepsWithHeadingFilter) { expect_cases_match("controller_cases_filter.csv", auv::Gains()); }

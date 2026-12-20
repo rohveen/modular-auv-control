@@ -79,8 +79,19 @@ TEST(Controller, LevelingOpposesRollAndPitch) {
   EXPECT_GT(tau(4), 0.0);
 }
 
-TEST(Controller, RefusesTheHeadingFilterUntilItExists) {
+TEST(Controller, TheDefaultGainsEnableThe50DegPerSecondHeadingFilter) {
+  VehicleController c;
+  // 90 deg turn requested from a standing start: the filtered reference moves only 0.5 deg in
+  // the first 0.01 s, so the yaw moment is kp * 0.5 deg (plus a tiny integral term), not kp * 90 deg.
+  Measurement m = level_at_rest();
+  const Vec6 tau = c.update(m, Reference{0.0, deg2rad(90.0), 0.0, 0.0}, 0.01);
+  EXPECT_NEAR(tau(5), 4.0 * deg2rad(0.5) + 0.8 * deg2rad(0.5) * 0.01, 1e-12);
+}
+
+TEST(Controller, WithoutTheFilterTheWholeErrorIsSeenAtOnce) {
   Gains g;
-  g.heading_rate = deg2rad(50.0);
-  EXPECT_THROW(VehicleController{g}, std::invalid_argument);
+  g.heading_rate = std::nullopt;
+  VehicleController c(g);
+  const Vec6 tau = c.update(level_at_rest(), Reference{0.0, deg2rad(90.0), 0.0, 0.0}, 0.01);
+  EXPECT_NEAR(tau(5), 4.0 * deg2rad(90.0), 1e-12);  // outside the integration zone: P only
 }

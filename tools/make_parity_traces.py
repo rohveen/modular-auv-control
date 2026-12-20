@@ -33,8 +33,8 @@ def write_allocator_cases(path, n=2000, seed=7):
             f.write(",".join(repr(float(v)) for v in row) + "\n")
     return int((np.abs(taus @ cfg.B_pinv.T).max(axis=1) > cfg.max_thrust).sum())
 
-def write_controller_cases(path, n=1000, seed=11):
-    """Single controller steps from a fresh controller at random states (heading filter off).
+def write_controller_cases(path, gains, n=1000, seed=11):
+    """Single controller steps from a fresh controller at random states, with the given gains.
     Row: dt, eta(6), nu(6), ref(depth, heading, surge, sway), then the 6 outputs tau."""
     rng = np.random.default_rng(seed)
     with open(path, "w") as f:
@@ -46,7 +46,7 @@ def write_controller_cases(path, n=1000, seed=11):
             nu = rng.normal(size=6) * np.array([0.5, 0.5, 0.3, 0.3, 0.3, 0.5])
             ref = np.array([eta[2] + rng.choice([0.05, 0.25, 0.6, 2.0]) * rng.choice([-1, 1]),
                             rng.uniform(-7, 7), rng.uniform(-1, 1), rng.uniform(-1, 1)])
-            tau = VehicleController(Gains(heading_rate=None)).update(
+            tau = VehicleController(gains).update(
                 Measurement(0.0, eta, nu), Reference(*ref), dt)
             row = [dt, *eta, *nu, *ref, *tau]
             f.write(",".join(repr(float(v)) for v in row) + "\n")
@@ -61,12 +61,13 @@ if __name__ == "__main__":
     write_log(out / "step.csv", step_log)
     mission_log, _, _, _ = run_mission(CURRENT, GUST)
     write_log(out / "mission.csv", mission_log)
-    nofilter = Gains(heading_rate=None)  # the C++ controller has no heading filter yet (step 2c-2)
+    nofilter = Gains(heading_rate=None)  # heading filter disabled
     log, _ = run_step(gains=nofilter)
     write_log(out / "step_nofilter.csv", log)
     log, _, _, _ = run_mission(CURRENT, GUST, gains=nofilter)
     write_log(out / "mission_nofilter.csv", log)
-    write_controller_cases(out / "controller_cases.csv")
+    write_controller_cases(out / "controller_cases.csv", nofilter)
+    write_controller_cases(out / "controller_cases_filter.csv", Gains())
     saturated = write_allocator_cases(out / "allocator_cases.csv")
     print(f"{saturated} of 2000 allocator cases saturate")
     print(f"wrote {out / 'step.csv'} ({len(step_log['t'])} rows) and {out / 'mission.csv'} ({len(mission_log['t'])} rows)")

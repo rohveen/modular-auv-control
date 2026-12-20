@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "auv/heading_filter.hpp"
 #include "auv/types.hpp"
 
 namespace auv {
@@ -35,9 +36,8 @@ struct Gains {
   Pi sway{40.0, 10.0};            // body-frame sway speed:  kp [N s/m], ki [N/m]
   struct { double depth = 40.0, heading = 1.5, speed = 20.0; } i_limit;  // [N], [N m], [N]
   struct { double depth = 0.3, heading = deg2rad(20.0); } i_zone;        // [m], [rad]
-  // Heading reference rate limit [rad/s]; std::nullopt disables the filter. The filter itself is
-  // added in step 2c-2, so for now the controller rejects a gain set that asks for it.
-  std::optional<double> heading_rate = std::nullopt;
+  // Heading reference rate limit [rad/s]; std::nullopt disables the filter.
+  std::optional<double> heading_rate = deg2rad(50.0);
 };
 
 class VehicleController {
@@ -51,6 +51,7 @@ class VehicleController {
 
  private:
   Gains g_;
+  std::optional<HeadingRefFilter> heading_filter_;
   double i_depth_ = 0.0, i_head_ = 0.0, i_surge_ = 0.0, i_sway_ = 0.0;
 };
 

@@ -32,6 +32,7 @@ add_library(auv_core STATIC
   cpp/src/allocator.cpp
   cpp/src/controller.cpp
   cpp/src/frames.cpp
+  cpp/src/heading_filter.cpp
   cpp/src/log.cpp)
 target_include_directories(auv_core PUBLIC cpp/include)
 target_link_libraries(auv_core PUBLIC Eigen3::Eigen)
@@ -57,7 +58,8 @@ if(AUV_BUILD_TESTS)
 
   # Unit tests: no Python needed.
   add_executable(auv_unit_tests cpp/tests/test_allocator.cpp cpp/tests/test_controller.cpp
-    cpp/tests/test_frames.cpp cpp/tests/test_log.cpp)
+    cpp/tests/test_frames.cpp cpp/tests/test_heading_filter.cpp
+    cpp/tests/test_log.cpp)
   target_link_libraries(auv_unit_tests PRIVATE auv_core GTest::gtest_main)
   gtest_discover_tests(auv_unit_tests)
 

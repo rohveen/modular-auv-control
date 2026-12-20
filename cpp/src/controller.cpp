@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
 
 #include "auv/frames.hpp"
 
@@ -13,15 +12,14 @@ double clamp(double x, double lim) { return std::clamp(x, -lim, lim); }
 }  // namespace
 
 VehicleController::VehicleController(const Gains& gains) : g_(gains) {
-  if (g_.heading_rate.has_value()) {
-    throw std::invalid_argument(
-        "Gains::heading_rate is set, but the heading reference filter is not part of the C++ "
-        "controller yet (step 2c-2). Leave it as std::nullopt.");
-  }
+  if (g_.heading_rate) heading_filter_.emplace(*g_.heading_rate);
   reset();
 }
 
-void VehicleController::reset() { i_depth_ = i_head_ = i_surge_ = i_sway_ = 0.0; }
+void VehicleController::reset() {
+  i_depth_ = i_head_ = i_surge_ = i_sway_ = 0.0;
+  if (heading_filter_) heading_filter_->reset();
+}
 
 Vec6 VehicleController::update(const Measurement& meas, const Reference& ref, double dt) {
   const auto& lim = g_.i_limit;
@@ -37,8 +35,8 @@ Vec6 VehicleController::update(const Measurement& meas, const Reference& ref, do
   }
   const double f_z = g_.depth.kp * e_z + i_depth_ - g_.depth.kd * z_dot;
 
-  // heading -> yaw moment
-  const double psi_d = ref.heading;
+  // heading -> yaw moment (the filtered reference reduces overshoot on large steps)
+  const double psi_d = heading_filter_ ? heading_filter_->update(ref.heading, psi, dt) : ref.heading;
   const double e_psi = wrap(psi_d - psi);
   if (std::abs(e_psi) < g_.i_zone.heading) {
     i_head_ = clamp(i_head_ + g_.heading.ki * e_psi * dt, lim.heading);

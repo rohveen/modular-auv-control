@@ -17,12 +17,14 @@ side. Only the language differs.
 | `np.concatenate([force, [k, m, n]])` | `tau << force, k, m, n;` | Comma initializer. |
 | `(angle + pi) % (2 pi) - pi` | `fmod`, then add one period if negative | C++ `%` does not work on doubles, and `fmod` keeps the sign of its first argument; Python's `%` does not. |
 
-## What is not here yet
+## The heading filter
 
-The heading reference filter (`HeadingRefFilter`). Until it is added, `Gains::heading_rate` must be
-`std::nullopt`, and the constructor throws if it is not, so the filter can never be silently
-ignored. The Python parity traces for the controller are generated with `heading_rate=None` for the
-same reason (`step_nofilter.csv`, `mission_nofilter.csv`).
+`cpp/src/heading_filter.cpp` ports `HeadingRefFilter` (written by hand by the project owner; the only
+change made on review was moving the members behind `private:` and using `std::optional<double>`).
+"None until the first update" becomes an empty `std::optional`. The controller owns one when
+`Gains::heading_rate` has a value, exactly as in Python (default 50 deg/s, `std::nullopt` disables it).
+The step is limited with an explicit `if` chain, not `std::clamp`: `std::clamp` is undefined
+behaviour when its lower limit exceeds its upper limit, which is what a negative `dt` would produce.
 
 ## How the port is checked
 
