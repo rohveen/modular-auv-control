@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from auv.controller import Gains, VehicleController
+from auv.guidance import LOSGuidance
 from auv.interfaces import Measurement, Reference
 from auv.logio import write_log
 from auv.scenarios import CURRENT, GUST, run_mission, run_step
@@ -52,6 +53,52 @@ def write_controller_cases(path, gains, n=1000, seed=11):
             f.write(",".join(repr(float(v)) for v in row) + "\n")
 
 
+def write_guidance_cases(path, n_cases=60, seed=5):
+    """Synthetic measurement sequences with random missions, for the guidance parity test.
+
+    Each case: 3-6 random waypoints, then a noisy walk along the path with random yaw, an
+    occasional jump forward (so a segment is passed without getting close), timestamp gaps and
+    repeated timestamps. The Python guidance's replies are recorded.
+    Lines:  W,case,x,y,z   and   S,case,t,x,y,z,roll,pitch,yaw,depth,heading,surge,sway,done
+    """
+    rng = np.random.default_rng(seed)
+    with open(path, "w") as f:
+        f.write("# guidance cases\n")
+        for case in range(n_cases):
+            while True:
+                wps = [np.array([rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(0, 5)])
+                       for _ in range(rng.integers(3, 7))]
+                start = np.array([rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(0, 5)])
+                pts = [start, *wps]
+                if all(np.linalg.norm(a[:2] - b[:2]) > 3.0 for a, b in zip(pts[:-1], pts[1:])):
+                    break
+            for w in wps:
+                f.write(f"W,{case},{float(w[0])!r},{float(w[1])!r},{float(w[2])!r}\n")
+            guid = LOSGuidance([w.tolist() for w in wps])
+            lengths = [np.linalg.norm(b - a) for a, b in zip(pts[:-1], pts[1:])]
+            total = sum(lengths)
+            s, t, after_done = 0.0, 0.0, 0
+            for _ in range(600):
+                # position at arc length s along the polyline (xy), z interpolated
+                rem, k = s, 0
+                while k < len(lengths) - 1 and rem > lengths[k]:
+                    rem -= lengths[k]
+                    k += 1
+                u = min(rem / lengths[k], 1.0)
+                pos = pts[k] + (pts[k + 1] - pts[k]) * u
+                pos = pos + np.array([rng.normal(0, 0.4), rng.normal(0, 0.4), rng.normal(0, 0.1)])
+                eta = np.array([*pos, rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(-7, 7)])
+                t += rng.choice([0.02, 0.02, 0.02, 0.1, 0.5, 0.0])
+                ref, done = guid.update(Measurement(t, eta, np.zeros(6)))
+                row = [t, *eta, ref.depth, ref.heading, ref.surge, ref.sway]
+                f.write(f"S,{case}," + ",".join(repr(float(v)) for v in row) + f",{int(done)}\n")
+                if done:
+                    after_done += 1
+                    if after_done >= 3:
+                        break
+                s = min(s + rng.uniform(0.0, 0.5) + (3.0 if rng.random() < 0.03 else 0.0), total + 1.0)
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -66,6 +113,8 @@ if __name__ == "__main__":
     write_log(out / "step_nofilter.csv", log)
     log, _, _, _ = run_mission(CURRENT, GUST, gains=nofilter)
     write_log(out / "mission_nofilter.csv", log)
+    write_log(out / "mission_still.csv", run_mission((0.0, 0.0, 0.0), 0.0, seed=3)[0])
+    write_guidance_cases(out / "guidance_cases.csv")
     write_controller_cases(out / "controller_cases.csv", nofilter)
     write_controller_cases(out / "controller_cases_filter.csv", Gains())
     saturated = write_allocator_cases(out / "allocator_cases.csv")

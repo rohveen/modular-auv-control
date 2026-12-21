@@ -217,6 +217,22 @@ def test_a_controller_can_be_replayed_from_the_log_alone(tmp_path):
         assert np.allclose(alloc.allocate(tau), log["u_cmd"][i], rtol=0, atol=1e-12)
 
 
+def test_guidance_can_be_replayed_from_the_log_alone():
+    # this is what the C++ guidance parity tests rely on: the logged measurements (with their
+    # timestamps) fully determine the references, and `done` is true only on the last row
+    from auv.guidance import LOSGuidance
+    from auv.scenarios import WAYPOINTS, run_mission
+    log, _, _, _ = run_mission((0.0, 0.0, 0.0), 0.0, seed=3)
+    guid = LOSGuidance(WAYPOINTS, cruise=0.5, lookahead=2.0)
+    n = len(log["t"])
+    for i in range(n):
+        meas = Measurement(t=log["t"][i], eta=log["meas_eta"][i].copy(), nu=log["meas_nu"][i].copy())
+        ref, done = guid.update(meas)
+        assert done == (i == n - 1)
+        assert (ref.depth, ref.heading, ref.surge, ref.sway) == (
+            log["ref_depth"][i], log["ref_heading"][i], log["ref_surge"][i], log["ref_sway"][i])
+
+
 def test_read_log_rejects_other_versions_and_schemas(tmp_path):
     import pytest
     from auv.logio import read_log, write_log

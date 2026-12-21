@@ -8,7 +8,9 @@ Python's outputs.
 What exists so far: the thruster allocator (`cpp/src/allocator.cpp`), a reader for the log format
 (`cpp/src/log.cpp`), the frame maths (`cpp/src/frames.cpp`) and the cascaded PID controller with
 the heading reference filter (`cpp/src/controller.cpp`, `cpp/src/heading_filter.cpp`, see
-`docs/cpp_controller.md`). The guidance follows.
+`docs/cpp_controller.md`) and the line-of-sight guidance (`cpp/src/guidance.cpp`, see
+`docs/cpp_guidance.md`). The simulator stays in Python; a pybind11 module that lets Python run the
+C++ controller is the next step.
 
 ## What the tests check
 
@@ -21,6 +23,9 @@ the heading reference filter (`cpp/src/controller.cpp`, `cpp/src/heading_filter.
 | `HeadingFilter.*` | Starts from the measured heading, ramps at the rate limit, stops at the target, shortest way across the +/-180 deg seam, reset, zero dt |
 | `ControllerParity.*WithHeadingFilter`, `*WithoutFilter` | Replays the logged measurements, references and dt of two Python runs, with the heading filter on and off, and reproduces the logged force/torque to 1e-9 (measured difference: about 1e-14) |
 | `ControllerParity.RandomSingleSteps*` | 1000 random states (roll/pitch to 0.8 rad, yaw up to 7 rad, depth errors both sides of the integration zone) against Python, filter on and off |
+| `Guidance.*` | Straight leg, depth rate limit with the real timestep (and dt clamped at 0), lookahead steering, waypoint switching, passed segments, finish and hold, approach slowdown, mission started at its end |
+| `GuidanceParity.Mission*` | Replays the logged measurements of two Python missions (with current, in still water) and reproduces every logged reference to 1e-9; `done` only on the last row |
+| `GuidanceParity.RandomMissions*` | 60 synthetic missions (random waypoints, jumps past a waypoint, repeated and gapped timestamps), over 5000 steps, against Python |
 | `AllocatorParity.StepScenario`, `.WaypointMission` | For every logged step of the two standard runs, C++ `allocate(tau)` equals Python's logged thrust commands to 1e-9 N |
 | `AllocatorParity.RandomRequestsIncludingSaturated` | Same comparison on 2000 random requests, over 300 of them beyond the 40 N limit (the standard scenarios never saturate, so this is the only test of that branch against Python) |
 
