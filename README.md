@@ -2,39 +2,60 @@
 
 ![tests](https://github.com/rohveen/modular-auv-control/actions/workflows/tests.yml/badge.svg)
 
-A hardware-agnostic control stack for a small ROV/AUV, built simulation-first.
-The same controller, guidance and thruster-allocation code is meant to drive a real vehicle later by swapping one class.
+A control stack for a small ROV/AUV, built simulation-first: a 6-DOF vehicle simulator in Python, and the
+guidance, controller and thruster allocation in **both Python and C++**, checked against each other.
+The control code never imports the simulator, so the same code is meant to drive a real vehicle later by
+swapping one class (`VehicleInterface`). The hardware track has not started; everything below is simulation.
 
 ```
-Guidance (LOS waypoints)
-        |
+Guidance (line of sight to 3-D waypoints)
+        |  Reference: depth, heading, surge, sway
         v
-Controller (cascaded PID)  <--  depth Kalman filter (depth + rate)
-        |
+Controller (cascaded PID)  <--  Measurement (depth replaced by the Kalman estimate)
+        |  tau: 3 forces + 3 moments
         v
-Allocator (tau -> 8 thrusters)
+Allocator (tau -> 8 thruster forces, scaled down together on saturation)
         |
         v
 VehicleInterface
-   |-- SimulatedVehicle (done)
-   `-- RealVehicle      (hardware track)
+   |-- SimulatedVehicle  (done)
+   `-- RealVehicle       (hardware track)
 ```
+
+How the parts fit, what state each one keeps, and what is still missing: [`docs/architecture.md`](docs/architecture.md).
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q        # 20 tests
+python -m pytest -q        # 25 tests (32 when the C++ module is built)
 python run_demo.py         # writes results/*.png and results/metrics.json (fixed seeds, reproducible)
 ```
 
 `python run_demo.py --no-noise` turns sensor noise off; `--seed N` uses one noise seed for every scenario.
-Runs are exactly reproducible on one machine. Different machines can differ in the last digits (about 1e-15 relative, from floating-point library differences), so compare numbers to a tolerance, not byte for byte. Each run also writes its full log to `results/*.csv` (not committed) in the format described in `docs/log_format.md`.
-The studies behind the tuning and estimator decisions are in `experiments/` (see below).
+Runs are exactly reproducible on one machine. Different machines can differ in the last digits (about 1e-15
+relative, from floating-point library differences), so compare numbers to a tolerance, not byte for byte.
+Each run also writes its full log to `results/*.csv` (not committed), in the format of `docs/log_format.md`.
+
+### The C++ core
+
+The C++ code (`cpp/`) is built and tested by GitHub Actions on every push, in Release and under
+AddressSanitizer + UBSan, so nothing needs installing locally. To build it yourself (Linux, macOS, WSL,
+Codespaces, or Windows with MSVC), see [`docs/cpp_build.md`](docs/cpp_build.md). Once the Python module is
+built, the whole simulation can run with the C++ allocator, controller and guidance:
+
+```bash
+python run_demo.py --backend cpp
+python experiments/backend_comparison.py     # 20 seeds, three scenarios, Python vs C++
+```
+
+Over 20 seeds the two backends give the same closed loop: logged positions differ by at most 4e-15 m and
+every scenario metric agrees to rounding error. They are not faster in simulation (the simulator is Python
+and dominates the run time); the point of the C++ core is that the same code can run on the vehicle.
 
 ## What is in here
 
-| File | Role |
+| Path | Role |
 |---|---|
 | `auv/vehicle.py` | 6-DOF Fossen-style dynamics (added mass, drag, restoring forces, ocean current, thruster lag), RK4, noisy sensors |
 | `auv/thrusters.py` | 8-thruster (4 vectored horizontal + 4 vertical) geometry, min-norm allocation with direction-preserving saturation |
@@ -43,15 +64,24 @@ The studies behind the tuning and estimator decisions are in `experiments/` (see
 | `auv/estimator.py` | Two-state Kalman filter (depth and depth rate) from a pressure reading |
 | `auv/interfaces.py` | **The hardware boundary**: `read_state()`, `send_thrust()`, `advance()` |
 | `auv/sim.py` | Closed-loop runner, step-response and cross-track metrics |
-| `auv/backends.py` | Switch between the Python and the C++ control core (`backend="python"` / `"cpp"`) |
-| `cpp/` | The C++ control core (allocator, controller, heading filter, guidance), its tests and the pybind11 module; see `docs/cpp_build.md` |
-| `auv/logio.py` | Run log in one shared on-disk format (`docs/log_format.md`) so Python, C++ and hardware runs can be compared and replayed |
 | `auv/scenarios.py` | The reference step and mission scenarios (no plotting), shared by the demo, the tests and the experiments |
-| `experiments/` | Reproducible studies: depth filter comparison, single-gain sweeps |
+| `auv/backends.py` | Chooses the Python or the C++ control core (`backend="python"` / `"cpp"`) |
+| `auv/logio.py` | Run log in one on-disk format (`docs/log_format.md`) so Python, C++ and hardware runs can be compared and replayed |
+| `cpp/` | The C++ control core (allocator, controller, heading filter, guidance), its unit and parity tests, and the pybind11 module |
+| `tools/` | `make_parity_traces.py`: writes the Python logs that the C++ parity tests replay |
+| `experiments/` | Reproducible studies: depth filter comparison, single-gain sweeps, Python-vs-C++ comparison |
+| `tests/` | Python tests |
+
+More documentation: [`docs/architecture.md`](docs/architecture.md) (design), [`docs/tuning.md`](docs/tuning.md)
+(gain sweeps), [`docs/devlog.md`](docs/devlog.md) (what was tried, including corrections),
+[`docs/log_format.md`](docs/log_format.md), [`docs/cpp_build.md`](docs/cpp_build.md),
+[`docs/cpp_controller.md`](docs/cpp_controller.md), [`docs/cpp_guidance.md`](docs/cpp_guidance.md),
+[`docs/frames.md`](docs/frames.md), [`docs/thrusters.md`](docs/thrusters.md), [`docs/glossary.md`](docs/glossary.md).
 
 ## Results (simulation, 0.18 m/s current + gusts + sensor noise)
 
-"Fixed seeds" is what `python run_demo.py` writes to `results/metrics.json`. "20 seeds" is the mean ± standard deviation over 20 noise seeds from `experiments/gain_sweep.py`.
+"Fixed seeds" is what `python run_demo.py` writes to `results/metrics.json`. "20 seeds" is the mean ± standard
+deviation over 20 noise seeds from `experiments/gain_sweep.py`.
 
 | Test | Fixed seeds | 20 seeds |
 |---|---|---|
@@ -69,21 +99,34 @@ What the experiments found (details in `docs/tuning.md` and `docs/devlog.md`):
 - **Heading reference filter.** It does not reduce heading-step overshoot (4.2 % without it, 5.3 % with). It cuts peak yaw torque by 83 % and improves the waypoint mission (cross-track RMS 0.225 -> 0.192 m with current, 0.144 -> 0.104 m without), which is why 50 deg/s is the default.
 - **Heading kp.** A higher kp makes the step faster and smoother and the mission worse; the extra error is mostly at the waypoint corners. kp stays at 4.0.
 - **Depth kp.** 60 is conservative: raising it settles the step faster until the vertical thrusters saturate at 40 N (kp 90 and above).
+- **Two claims were corrected** after being checked against the data (a "36 s" settling time and a "~15 %" overshoot reduction). The corrections are recorded in `docs/devlog.md`.
+
+## Testing
+
+| Layer | What it checks | Where |
+|---|---|---|
+| Python unit and scenario tests | Controller, guidance, filters, log format; documented performance numbers; replay of a controller and of guidance from a log alone | `tests/` |
+| C++ unit tests | Each C++ piece against hand-derived numbers | `cpp/tests/test_*.cpp` |
+| Parity tests | The C++ code replays what the Python simulator logged (and random inputs, including saturation and whole random missions) and must reproduce Python's output to 1e-9 (measured: about 1e-14) | `cpp/tests/parity_*.cpp`, `tools/make_parity_traces.py` |
+| Closed-loop equivalence | The same scenario and noise seed run with each backend, 20 seeds | `tests/test_cpp_backend.py`, `experiments/backend_comparison.py` |
+| Sanitizers | The C++ tests under AddressSanitizer and UBSan | CI |
 
 ## Known limitations (read before trusting the numbers)
 
-- Vehicle parameters are BlueROV2-class approximations, not an identified model of any real vehicle.
-- The controller is tested against the same model family it was tuned on. Good sim results show the design is sound, not that it will work on hardware.
+- Vehicle parameters are BlueROV2-class approximations, not an identified model of any real vehicle. Added mass is diagonal, and the thrusters are a first-order lag with a symmetric force limit (no dead zone, no weaker reverse thrust).
+- The controller is tested against the same model family it was tuned on. Good sim results show the design is sound, not that it will work on hardware. Each scenario is one trajectory with one vehicle model, and the 20-seed spread covers only sensor noise, not model error (parameter errors, current changes).
+- Sensor noise is white and Gaussian: no bias, drift, latency, jitter or dropouts.
 - The simulator provides x/y position and ground-referenced velocity (as a DVL + position fix would), and the depth loop uses the simulator's measured vertical velocity. A low-cost vehicle will not have these. The depth filter's own rate estimate could replace that velocity (about 0.043 m/s RMS error against truth), but the controller does not use it yet.
-- Only depth is filtered. Everything else is read directly from the (noisy) sensors; there is no full state estimator yet.
+- Only depth is filtered, and the filter exists in Python only: **the C++ core has no estimator yet**, so a vehicle running the C++ core would need the filter ported (or a full estimator, below).
+- There is no fixed-rate, real-time control loop yet. The simulator steps at 50 Hz and calls everything in turn.
 - The heading step overshoots by about 5 %, and the heading and depth gains have been swept only in kp (and the heading rate limit), not in ki or kd.
-- Each scenario is one trajectory with one vehicle model. The 20-seed spread only covers sensor noise, not model error.
+- `LOSGuidance` (both languages) divides by the segment length, so equal consecutive waypoints can produce `NaN` references. Waypoint lists should not contain duplicates (see `docs/cpp_guidance.md`).
 
 ## Roadmap
 
-1. **Fix and validate the Python simulation** (done: see the 2026-12-18 devlog entry).
-2. **C++ control core** (allocator, controller, guidance) with Eigen, CMake, GoogleTest and pybind11 (done: see `docs/cpp_build.md`). Python keeps the dynamics, scenarios and plots. Parity tests check that both implementations give the same outputs; `backend="cpp"` runs the whole simulation with the C++ core and agrees with the Python one over 20 seeds. One log format (same fields and units) for both backends.
-3. **Improve, in this order:** physical modelling, estimation (EKF over IMU, pressure and an optional DVL, so x/y position is not needed), fault handling (thruster loss, saturation, current steps, sensor dropout).
+1. **Fix and validate the Python simulation.** Done (see the 2026-12-18 devlog entry).
+2. **C++ control core** with Eigen, CMake, GoogleTest and pybind11. Done: allocator, controller, heading filter and guidance, with parity tests and a closed-loop equivalence check (see `docs/cpp_build.md`).
+3. **Improve, in this order:** physical modelling, estimation (EKF over IMU, pressure and an optional DVL, so x/y position is not needed; then ported to C++), fault handling (thruster loss, saturation, current steps, sensor dropout).
 4. **Interactive simulation dashboard** (planned, not a current focus).
 5. **3D visualisation**, only if justified.
 
