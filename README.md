@@ -43,6 +43,8 @@ The studies behind the tuning and estimator decisions are in `experiments/` (see
 | `auv/estimator.py` | Two-state Kalman filter (depth and depth rate) from a pressure reading |
 | `auv/interfaces.py` | **The hardware boundary**: `read_state()`, `send_thrust()`, `advance()` |
 | `auv/sim.py` | Closed-loop runner, step-response and cross-track metrics |
+| `auv/backends.py` | Switch between the Python and the C++ control core (`backend="python"` / `"cpp"`) |
+| `cpp/` | The C++ control core (allocator, controller, heading filter, guidance), its tests and the pybind11 module; see `docs/cpp_build.md` |
 | `auv/logio.py` | Run log in one shared on-disk format (`docs/log_format.md`) so Python, C++ and hardware runs can be compared and replayed |
 | `auv/scenarios.py` | The reference step and mission scenarios (no plotting), shared by the demo, the tests and the experiments |
 | `experiments/` | Reproducible studies: depth filter comparison, single-gain sweeps |
@@ -80,7 +82,7 @@ What the experiments found (details in `docs/tuning.md` and `docs/devlog.md`):
 ## Roadmap
 
 1. **Fix and validate the Python simulation** (done: see the 2026-12-18 devlog entry).
-2. **C++ control core** (controller, allocator, then guidance) with Eigen, CMake, GoogleTest and pybind11. Python keeps the dynamics, scenarios and plots. Parity tests check that both implementations give the same outputs. One log format (same fields and units) for both backends.
+2. **C++ control core** (allocator, controller, guidance) with Eigen, CMake, GoogleTest and pybind11 (done: see `docs/cpp_build.md`). Python keeps the dynamics, scenarios and plots. Parity tests check that both implementations give the same outputs; `backend="cpp"` runs the whole simulation with the C++ core and agrees with the Python one over 20 seeds. One log format (same fields and units) for both backends.
 3. **Improve, in this order:** physical modelling, estimation (EKF over IMU, pressure and an optional DVL, so x/y position is not needed), fault handling (thruster loss, saturation, current steps, sensor dropout).
 4. **Interactive simulation dashboard** (planned, not a current focus).
 5. **3D visualisation**, only if justified.

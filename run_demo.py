@@ -20,8 +20,8 @@ OUT = Path(__file__).parent / "results"
 OUT.mkdir(exist_ok=True)
 
 
-def step_scenario(noise=True, seed=None):
-    log, metrics = run_step(noise=noise, seed=seed)
+def step_scenario(noise=True, seed=None, backend="python"):
+    log, metrics = run_step(noise=noise, seed=seed, backend=backend)
     t = log["t"]
     heading_deg = np.degrees(np.unwrap(log["eta"][:, 5]))
 
@@ -57,11 +57,13 @@ def step_scenario(noise=True, seed=None):
     return metrics
 
 
-def waypoint_all(noise=True, seed=None):
+def waypoint_all(noise=True, seed=None, backend="python"):
     log_c, path, cte_c, sum_c = run_mission(CURRENT, GUST, noise=noise,
-                                            seed=MISSION_SEEDS["current"] if seed is None else seed)
+                                            seed=MISSION_SEEDS["current"] if seed is None else seed,
+                                            backend=backend)
     log_n, _, cte_n, sum_n = run_mission((0, 0, 0), 0.0, noise=noise,
-                                         seed=MISSION_SEEDS["still"] if seed is None else seed)
+                                         seed=MISSION_SEEDS["still"] if seed is None else seed,
+                                         backend=backend)
 
     fig, ax = plt.subplots(1, 3, figsize=(15, 4.8))
     ax[0].plot(path[:, 1], path[:, 0], "k--", marker="o", label="planned path")
@@ -96,10 +98,12 @@ if __name__ == "__main__":
                         help="Disable sensor noise in the simulator")
     parser.add_argument("--seed", type=int, default=None,
                         help="Noise seed for every scenario (default: fixed per-scenario seeds, so runs are reproducible)")
+    parser.add_argument("--backend", choices=("python", "cpp"), default="python",
+                        help="Which control core runs: Python (default) or the compiled C++ one (docs/cpp_build.md)")
     args = parser.parse_args()
     metrics = {
-        "step_response": step_scenario(noise=not args.no_noise, seed=args.seed),
-        "waypoint_mission": waypoint_all(noise=not args.no_noise, seed=args.seed),
+        "step_response": step_scenario(noise=not args.no_noise, seed=args.seed, backend=args.backend),
+        "waypoint_mission": waypoint_all(noise=not args.no_noise, seed=args.seed, backend=args.backend),
     }
     (OUT / "metrics.json").write_text(json.dumps(metrics, indent=2))
     print(json.dumps(metrics, indent=2))

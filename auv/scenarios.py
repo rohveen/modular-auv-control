@@ -5,12 +5,10 @@ the closed loop and returns the log plus metrics, so a scenario is defined in ex
 """
 import numpy as np
 
-from .controller import VehicleController
+from .backends import make_allocator, make_controller, make_guidance
 from .estimator import DepthKalmanFilter
-from .guidance import LOSGuidance
 from .interfaces import Reference
 from .sim import cross_track_error, run, step_metrics
-from .thrusters import ThrusterConfig
 from .vehicle import SimulatedVehicle
 
 CURRENT = (0.15, -0.10, 0.0)   # m/s, world frame (~0.18 m/s)
@@ -32,11 +30,13 @@ def no_depth_filter(vehicle):
     return None
 
 
-def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filter, depth_sigma=None):
+def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filter, depth_sigma=None,
+             backend="python"):
     """0.5 -> 2.5 m depth step and 0 -> 60 deg heading step at t = 1 s, with current and gusts.
 
     depth_filter is a function vehicle -> filter (or None for raw depth), so the filter can see
     the vehicle's noise settings. depth_sigma overrides the simulator's depth noise [m].
+    backend is "python" or "cpp" (see auv/backends.py): which controller and allocator run.
     Returns (log, metrics).
     """
     z0, z1, psi1, t_step = STEP["z0"], STEP["z1"], STEP["psi1"], STEP["t_step"]
@@ -50,7 +50,7 @@ def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filte
         on = m.t >= t_step
         return Reference(depth=z1 if on else z0, heading=psi1 if on else 0.0), False
 
-    log = run(veh, VehicleController(gains), ThrusterConfig(), ref_fn, 40.0,
+    log = run(veh, make_controller(backend, gains), make_allocator(backend), ref_fn, 40.0,
               depth_filter=depth_filter(veh))
     t = log["t"]
     heading_deg = np.degrees(np.unwrap(log["eta"][:, 5]))
@@ -63,12 +63,13 @@ def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filte
     return log, metrics
 
 
-def run_mission(current, gust, noise=True, seed=2, gains=None, depth_filter=default_depth_filter):
+def run_mission(current, gust, noise=True, seed=2, gains=None, depth_filter=default_depth_filter,
+                backend="python"):
     """Four-waypoint LOS mission. Returns (log, path, cross_track_error, summary)."""
     veh = SimulatedVehicle(current=current, gust_amp=gust, seed=seed, noise=noise,
                            eta0=[0, 0, 0.5, 0, 0, 0])
-    guid = LOSGuidance(WAYPOINTS, cruise=0.5, lookahead=2.0)
-    log = run(veh, VehicleController(gains), ThrusterConfig(), guid.update, 250.0,
+    guid = make_guidance(backend, WAYPOINTS, cruise=0.5, lookahead=2.0)
+    log = run(veh, make_controller(backend, gains), make_allocator(backend), guid.update, 250.0,
               depth_filter=depth_filter(veh))
     cte = cross_track_error(log["eta"][:, :2], guid.path[:, :2])
     summary = {

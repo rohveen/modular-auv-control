@@ -110,3 +110,13 @@ The filter's real effect is noise rejection: at 0.15 m noise the estimate error 
 - `DAILY_TASKS.md` removed. Its open items are GitHub issues now.
 
 Next: roadmap step 2, the C++ control core with parity tests. Depth-gain retuning and using the filter's rate estimate in the controller are open issues.
+
+## 2026-12-22 - C++ control core (roadmap step 2)
+
+Allocator, controller (with the heading reference filter) and line-of-sight guidance are ported to C++ (Eigen, CMake, GoogleTest), under `cpp/`. The heading filter was written by hand by the project owner and reviewed. Each piece is tested twice: C++ unit tests with hand-derived numbers, and parity tests that replay what the Python simulator logged (and, for the controller and allocator, random inputs, and for the guidance, random whole missions) and require the same output to 1e-9. The measured difference is about 1e-14. The standard scenarios never saturate a thruster, so the parity of the saturation scaling is tested on 2000 random requests instead; that gap was found by deliberately breaking the limit and seeing the first version of the test still pass. CI builds in Release and under AddressSanitizer + UBSan.
+
+Last piece: a pybind11 module so that the Python simulator can run the C++ core (`backend="cpp"`). Over 20 seeds in three scenarios, the C++ and Python closed loops are the same loop: trajectories differ by at most 4e-15 m, every metric by rounding error only (`experiments/backend_comparison.py`, run in CI). No speed-up in simulation, as expected, since the simulator stays in Python.
+
+Known limitation found on the way, in both implementations: `LOSGuidance` divides by the segment length, so a waypoint list with equal consecutive points can produce `NaN` references. See `docs/cpp_guidance.md`.
+
+Next: roadmap step 3 (physical modelling, estimation, fault handling).

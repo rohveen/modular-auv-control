@@ -35,6 +35,7 @@ add_library(auv_core STATIC
   cpp/src/guidance.cpp
   cpp/src/heading_filter.cpp
   cpp/src/log.cpp)
+set_target_properties(auv_core PROPERTIES POSITION_INDEPENDENT_CODE ON)  # linked into the Python module
 target_include_directories(auv_core PUBLIC cpp/include)
 target_link_libraries(auv_core PUBLIC Eigen3::Eigen)
 if(MSVC)
@@ -77,4 +78,30 @@ if(AUV_BUILD_TESTS)
   target_link_libraries(auv_parity_tests PRIVATE auv_core GTest::gtest_main)
   gtest_discover_tests(auv_parity_tests
     PROPERTIES FIXTURES_REQUIRED parity_traces ENVIRONMENT "AUV_TRACE_DIR=${CMAKE_BINARY_DIR}/traces")
+endif()
+
+# --- Python module (optional): auv/_auv_cpp ----------------------------------------------------
+# cmake -S . -B build -DAUV_BUILD_PYTHON=ON -Dpybind11_DIR=$(python -m pybind11 --cmakedir)
+option(AUV_BUILD_PYTHON "Build the pybind11 module auv/_auv_cpp" OFF)
+if(AUV_BUILD_PYTHON)
+  find_package(Python3 COMPONENTS Interpreter Development.Module REQUIRED)
+  find_package(pybind11 CONFIG QUIET)
+  if(NOT pybind11_FOUND)
+    FetchContent_Declare(pybind11
+      URL https://github.com/pybind/pybind11/archive/refs/tags/v2.13.6.tar.gz
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(pybind11)
+  endif()
+  pybind11_add_module(_auv_cpp cpp/python/bindings.cpp)
+  target_link_libraries(_auv_cpp PRIVATE auv_core)
+  # Put the module next to the Python package so `from auv import _auv_cpp` works in place.
+  set_target_properties(_auv_cpp PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/auv
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/auv)
+  foreach(cfg IN LISTS CMAKE_CONFIGURATION_TYPES)
+    string(TOUPPER ${cfg} CFG)
+    set_target_properties(_auv_cpp PROPERTIES
+      LIBRARY_OUTPUT_DIRECTORY_${CFG} ${CMAKE_SOURCE_DIR}/auv
+      RUNTIME_OUTPUT_DIRECTORY_${CFG} ${CMAKE_SOURCE_DIR}/auv)
+  endforeach()
 endif()
