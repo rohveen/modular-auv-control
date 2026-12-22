@@ -170,5 +170,6 @@ These are real, and they are where the next work should look:
 | `auv/logio.py` | run log writer and reader |
 | `cpp/` | the C++ control core, its tests and the pybind11 module (`docs/cpp_build.md`) |
 | `tools/make_parity_traces.py` | writes the Python logs that the C++ parity tests replay |
+| `tools/make_readme_assets.py` | draws the README banner, the architecture diagram and the mission animation from the real simulation run (`docs/assets/`) |
 | `run_demo.py` | runs the scenarios, writes plots and `metrics.json` |
 | `experiments/` | reproducible studies: depth filter, single-gain sweeps, Python-vs-C++ comparison |
