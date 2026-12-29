@@ -81,3 +81,30 @@ def test_mission_is_the_same_closed_loop_and_completes():
     for k in sp:
         assert sc[k] == pytest.approx(sp[k], rel=1e-9, abs=1e-9)
     assert sc["mission_time_s"] < 250.0  # it finished by itself, it did not run out of time
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_both_backends_reject_the_same_bad_guidance_input(backend):
+    nan = float("nan")
+    for wps, kw in (([], {}), ([(1, 0, 0), (nan, 0, 0)], {}), ([(1, 0, 0)], {"lookahead": 0.0}),
+                    ([(1, 0, 0)], {"cruise": -0.1}), ([(1, 0, 0)], {"max_depth_rate": -0.1})):
+        if backend == "cpp" and not cpp_available():
+            pytest.skip("auv/_auv_cpp is not built (docs/cpp_build.md)")
+        with pytest.raises(ValueError):
+            make_guidance(backend, wps, **kw)
+
+
+@needs_cpp
+def test_a_mission_with_dive_legs_is_the_same_closed_loop():
+    from auv.sim import run
+    from auv.vehicle import SimulatedVehicle
+    wps = [(4, 0, 1.0), (4, 0, 3.0), (4, 4, 3.0), (4, 4, 1.5)]
+    logs = {}
+    for backend in BACKENDS:
+        veh = SimulatedVehicle(seed=11, eta0=[0, 0, 0.5, 0, 0, 0])
+        guid = make_guidance(backend, wps)
+        logs[backend] = run(veh, make_controller(backend), make_allocator(backend), guid.update, 200.0)
+    py, cpp = logs["python"], logs["cpp"]
+    assert len(py["t"]) == len(cpp["t"]) and py["t"][-1] < 199.0
+    assert np.all(np.isfinite(cpp["eta"]))
+    assert np.allclose(py["eta"], cpp["eta"], rtol=0, atol=1e-9)

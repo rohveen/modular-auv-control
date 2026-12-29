@@ -244,3 +244,60 @@ def test_read_log_rejects_other_versions_and_schemas(tmp_path):
         read_log(tmp_path / "v2.csv")
     with pytest.raises(ValueError):
         read_log(tmp_path / "cols.csv")
+
+
+def test_guidance_rejects_bad_input():
+    import pytest
+    with pytest.raises(ValueError, match="at least one"):
+        LOSGuidance([])
+    with pytest.raises(ValueError, match="waypoint 1"):
+        LOSGuidance([(1, 0, 0), (float("nan"), 0, 0)])
+    with pytest.raises(ValueError, match="waypoint 0"):
+        LOSGuidance([(1, 0)])
+    for bad in ({"lookahead": 0.0}, {"lookahead": float("nan")}, {"cruise": -0.1},
+                {"max_depth_rate": -0.1}):
+        with pytest.raises(ValueError):
+            LOSGuidance([(1, 0, 0)], **bad)
+
+
+def _fly(waypoints, t_max=200.0, seed=7):
+    veh = SimulatedVehicle(seed=seed, eta0=[0, 0, 0.5, 0, 0, 0])
+    log = run(veh, VehicleController(), ThrusterConfig(), LOSGuidance(waypoints).update, t_max)
+    return veh, log
+
+
+def test_a_leg_that_only_changes_depth_is_flown_without_nan():
+    cases = {
+        "dive in the middle": [(4, 0, 1.0), (4, 0, 3.0), (4, 4, 3.0)],
+        "same waypoint twice": [(4, 0, 1.0), (4, 0, 1.0), (4, 4, 1.0)],
+        "first waypoint above the start": [(0, 0, 2.0), (4, 0, 2.0)],
+        "mission ends with a dive": [(4, 0, 1.0), (4, 0, 3.0)],
+    }
+    for name, wps in cases.items():
+        veh, log = _fly(wps)
+        for key, values in log.items():
+            assert np.all(np.isfinite(values)), f"{name}: {key} has NaN or inf"
+        assert log["t"][-1] < 199.0, f"{name}: the mission did not finish"
+        err_xy = np.linalg.norm(veh.true_eta[:2] - np.array(wps[-1][:2]))
+        assert err_xy < 1.0, f"{name}: finished {err_xy:.2f} m from the last waypoint"
+    # a final dive is only finished at its depth, not as soon as the vehicle is above the point
+    veh, log = _fly([(4, 0, 1.0), (4, 0, 3.0)])
+    assert abs(veh.true_eta[2] - 3.0) < 0.6
+    assert log["eta"][-1, 2] > 2.4
+
+
+def test_vertical_leg_holds_heading_and_stops_above_its_point():
+    g = LOSGuidance([(4, 0, 3.0), (4, 0, 1.0)])
+    g.update(Measurement(0.0, np.array([0, 0, 0.5, 0, 0, 0.0]), np.zeros(6)))
+    g.update(Measurement(0.02, np.array([3.7, 0.0, 3.0, 0, 0, 0.0]), np.zeros(6)))   # leg 0 left
+    ref, done = g.update(Measurement(0.04, np.array([3.9, 0.1, 3.0, 0, 0, 0.0]), np.zeros(6)))
+    assert not done and g.i == 1
+    assert ref.surge == 0.0                       # above the point: stop ...
+    assert ref.heading == g.last_heading          # ... and keep the heading
+    assert 0.5 < ref.depth <= 1.0                 # the depth reference moves toward 1.0 m at the rate limit
+    # far from the point it steers straight at it
+    g2 = LOSGuidance([(4, 0, 3.0), (4, 0, 1.0)], accept=0.3)
+    g2.update(Measurement(0.0, np.array([0, 0, 0.5, 0, 0, 0.0]), np.zeros(6)))
+    g2.i = 1
+    ref2, _ = g2.update(Measurement(0.02, np.array([4.0, -2.0, 3.0, 0, 0, 0.0]), np.zeros(6)))
+    assert abs(ref2.heading - np.pi / 2) < 1e-12 and ref2.surge > 0.0

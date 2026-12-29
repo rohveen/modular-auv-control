@@ -62,6 +62,7 @@ Details in `docs/tuning.md` and `docs/devlog.md`:
 - **Heading reference filter.** It does not reduce heading-step overshoot (4.2 % without it, 5.3 % with). It cuts peak yaw torque by 83 % and improves the waypoint mission (cross-track RMS 0.225 -> 0.192 m with current, 0.144 -> 0.104 m without), which is why 50 deg/s is the default.
 - **Heading kp.** A higher kp makes the step faster and smoother and the mission worse; the extra error is mostly at the waypoint corners. kp stays at 4.0.
 - **Depth kp.** 60 is conservative: raising it settles the step faster until the vertical thrusters saturate at 40 N (kp 90 and above).
+- **Model error** (`docs/model_uncertainty.md`, 680 runs). Mass, added mass, drag and thrust each changed by up to 30 %, net buoyancy by 4 N and the centre of buoyancy by 3 cm: every mission completed and the worst maximum cross-track error was 0.67 m (nominal 0.46 m). Attitude is the weak point. A 1.5 cm centre-of-buoyancy offset gives about 15 deg of steady tilt, and with all parameters drawn at once 87 of 100 runs broke a 15 deg tilt limit while none broke any tracking or depth criterion. The limit is my choice, and the nominal mission already peaks at 10.8 deg.
 - **Two claims were corrected** after being checked against the data (a "36 s" settling time and a "~15 %" overshoot reduction). The corrections are recorded in `docs/devlog.md`.
 
 ## Engineering implementation
@@ -77,7 +78,7 @@ Details in `docs/tuning.md` and `docs/devlog.md`:
 | Runner and scenarios | Closed-loop runner, step-response and cross-track metrics; the reference scenarios, shared by the demo, tests and experiments | `auv/sim.py`, `auv/scenarios.py` |
 | Python and C++ together | pybind11 module and a `backend="python"` / `"cpp"` switch | `cpp/python/bindings.cpp`, `auv/backends.py` |
 | Run log | One on-disk format for Python, C++ and (later) hardware runs, so they can be compared and replayed | `auv/logio.py`, `cpp/src/log.cpp`, `docs/log_format.md` |
-| Tools and studies | Parity traces for the C++ tests, README images, depth-filter and gain studies, Python-vs-C++ comparison | `tools/`, `experiments/` |
+| Tools and studies | Parity traces for the C++ tests, README images, depth-filter and gain studies, Python-vs-C++ comparison, model uncertainty | `tools/`, `experiments/` |
 
 ## Testing
 
@@ -93,7 +94,7 @@ Details in `docs/tuning.md` and `docs/devlog.md`:
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q        # 25 tests (32 when the C++ module is built)
+python -m pytest -q        # 34 tests (43 when the C++ module is built; 9 are skipped without it)
 python run_demo.py         # writes results/*.png and results/metrics.json (fixed seeds, reproducible)
 ```
 
@@ -121,19 +122,20 @@ and dominates the run time); the point of the C++ core is that the same code can
 ## Known limitations (read before trusting the numbers)
 
 - Vehicle parameters are BlueROV2-class approximations, not an identified model of any real vehicle. Added mass is diagonal, and the thrusters are a first-order lag with a symmetric force limit (no dead zone, no weaker reverse thrust).
-- The controller is tested against the same model family it was tuned on. Good sim results show the design is sound, not that it will work on hardware. Each scenario is one trajectory with one vehicle model, and the 20-seed spread covers only sensor noise, not model error (parameter errors, current changes).
+- The controller is tested against the same model family it was tuned on. Good sim results show the design is sound, not that it will work on hardware. Each scenario is one trajectory, and the 20-seed spread covers only sensor noise. Model error is covered separately (`docs/model_uncertainty.md`) and only for the same model structure with different parameters: effects the model lacks (tether, waves, a thruster dead zone, sensor bias or latency) are not tested.
 - Sensor noise is white and Gaussian: no bias, drift, latency, jitter or dropouts.
 - The simulator provides x/y position and ground-referenced velocity (as a DVL + position fix would), and the depth loop uses the simulator's measured vertical velocity. A low-cost vehicle will not have these. The depth filter's own rate estimate could replace that velocity (about 0.043 m/s RMS error against truth), but the controller does not use it yet.
 - Only depth is filtered, and the filter exists in Python only: **the C++ core has no estimator yet**, so a vehicle running the C++ core would need the filter ported (or a full estimator, below).
 - There is no fixed-rate, real-time control loop yet. The simulator steps at 50 Hz and calls everything in turn.
 - The heading step overshoots by about 5 %, and the heading and depth gains have been swept only in kp (and the heading rate limit), not in ki or kd.
-- `LOSGuidance` (both languages) divides by the segment length, so equal consecutive waypoints can produce `NaN` references. Waypoint lists should not contain duplicates (see `docs/cpp_guidance.md`).
+- Roll and pitch are held by a PD loop with no integral term, so a centre-of-buoyancy offset leaves a steady tilt (about 15 deg for 1.5 cm), and the nominal mission already peaks at 10.8 deg pitch (`docs/model_uncertainty.md`).
+- Guidance checks its input only when it is built (no waypoints, non-finite values, bad parameters), and a `NaN` in a measurement passes straight through to the references. A waypoint that only changes depth is flown, but one in the middle of a mission is flown during the next leg, not at the point (`docs/cpp_guidance.md`).
 
 ## Roadmap
 
 1. **Fix and validate the Python simulation.** Done (see the 2026-12-18 devlog entry).
 2. **C++ control core** with Eigen, CMake, GoogleTest and pybind11. Done: allocator, controller, heading filter and guidance, with parity tests and a closed-loop equivalence check (see `docs/cpp_build.md`).
-3. **Improve, in this order:** physical modelling, estimation (EKF over IMU, pressure and an optional DVL, so x/y position is not needed; then ported to C++), fault handling (thruster loss, saturation, current steps, sensor dropout).
+3. **Improve, in this order:** physical modelling (first part done: the model-uncertainty study, `docs/model_uncertainty.md`), estimation (EKF over IMU, pressure and an optional DVL, so x/y position is not needed; then ported to C++), fault handling (thruster loss, saturation, current steps, sensor dropout).
 4. **Interactive simulation dashboard** (planned, not a current focus).
 5. **3D visualisation**, only if justified.
 
@@ -143,6 +145,7 @@ Hardware is a separate track, starting after step 3 or earlier if project deadli
 
 [`docs/architecture.md`](docs/architecture.md) (design), [`docs/tuning.md`](docs/tuning.md) (gain sweeps),
 [`docs/devlog.md`](docs/devlog.md) (what was tried, including corrections),
+[`docs/model_uncertainty.md`](docs/model_uncertainty.md) (robustness to model error),
 [`docs/log_format.md`](docs/log_format.md), [`docs/cpp_build.md`](docs/cpp_build.md),
 [`docs/cpp_controller.md`](docs/cpp_controller.md), [`docs/cpp_guidance.md`](docs/cpp_guidance.md),
 [`docs/frames.md`](docs/frames.md), [`docs/thrusters.md`](docs/thrusters.md), [`docs/glossary.md`](docs/glossary.md).

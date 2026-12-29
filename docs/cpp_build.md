@@ -25,7 +25,7 @@ C++ controller is the next step.
 | `ControllerParity.RandomSingleSteps*` | 1000 random states (roll/pitch to 0.8 rad, yaw up to 7 rad, depth errors both sides of the integration zone) against Python, filter on and off |
 | `Guidance.*` | Straight leg, depth rate limit with the real timestep (and dt clamped at 0), lookahead steering, waypoint switching, passed segments, finish and hold, approach slowdown, mission started at its end |
 | `GuidanceParity.Mission*` | Replays the logged measurements of two Python missions (with current, in still water) and reproduces every logged reference to 1e-9; `done` only on the last row |
-| `GuidanceParity.RandomMissions*` | 60 synthetic missions (random waypoints, jumps past a waypoint, repeated and gapped timestamps), over 5000 steps, against Python |
+| `GuidanceParity.RandomMissions*` | 80 synthetic missions (random waypoints, jumps past a waypoint, repeated and gapped timestamps; 20 of them with a leg that only changes depth), over 5000 steps, against Python |
 | `tests/test_cpp_backend.py` (pytest) | The Python wrappers (allocator incl. saturation, controller for three gain sets incl. reset, guidance path and `done`), and whole closed-loop step and mission runs with `backend="cpp"` against `backend="python"` on the same seed. Skipped when the module is not built |
 | `AllocatorParity.StepScenario`, `.WaypointMission` | For every logged step of the two standard runs, C++ `allocate(tau)` equals Python's logged thrust commands to 1e-9 N |
 | `AllocatorParity.RandomRequestsIncludingSaturated` | Same comparison on 2000 random requests, over 300 of them beyond the 40 N limit (the standard scenarios never saturate, so this is the only test of that branch against Python) |

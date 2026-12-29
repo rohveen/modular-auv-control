@@ -120,3 +120,13 @@ Last piece: a pybind11 module so that the Python simulator can run the C++ core 
 Known limitation found on the way, in both implementations: `LOSGuidance` divides by the segment length, so a waypoint list with equal consecutive points can produce `NaN` references. See `docs/cpp_guidance.md`.
 
 Next: roadmap step 3 (physical modelling, estimation, fault handling).
+
+## 2026-12-26 - guidance input checks and the model-uncertainty study (roadmap step 3, first part)
+
+**Guidance fix, both languages.** The `NaN` limitation recorded on 2026-12-22 is closed. Reproduced first: a leg with the same x-y as the point before it gave a `NaN` depth reference, and an empty waypoint list raised a bare `IndexError`. Now waypoints and parameters are validated at construction, and a depth-only leg is flown as a pure depth change (rules in `docs/cpp_guidance.md`). A mission that ends with a dive finishes at its depth, not just above its point. Tested with Python and C++ unit tests, 20 more randomised parity cases that contain such legs, and closed-loop tests with both backends. Breaking the new C++ code on purpose (dropping the stop-above-the-point rule, or the 3-D finish test) makes the unit and parity tests fail.
+
+**Model-uncertainty study** (`experiments/model_uncertainty.py`, `docs/model_uncertainty.md`): 580 one-factor runs (7 factors, 4 levels, 20 seeds) and 100 Monte Carlo draws, with the pass criteria written down before running. Tracking and depth hold are robust; roll and pitch are not (PD attitude loop, no integral). Findings and what the study does not cover are in the doc. The 15 deg tilt limit was kept after seeing that the nominal mission peaks at 10.8 deg, because moving it after the fact would tune the test to the result.
+
+`SimulatedVehicle` gained `thrust_gain` (per-thruster actual/commanded thrust, default 1, nominal runs unchanged bit for bit) and `run_step`/`run_mission` accept `params` and `thrust_gain`.
+
+Next, in the agreed order: thruster model from data (dead zone, asymmetric thrust, lag), then estimation, then fault handling. Open decision: integral action on roll and pitch (touches both languages and the parity tests).

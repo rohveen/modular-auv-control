@@ -133,7 +133,7 @@ reject a file whose version or column list differs, so the two sides cannot drif
 | `RealVehicle` | implements `VehicleInterface` | A fixed-rate loop that supplies `dt` and timestamps, a kill switch, the C++ core (and its estimator) on the target board |
 | Full state estimator (EKF) | replaces the depth filter in the loop; produces the `Measurement` the controller sees | A port to C++, and sensor models in the simulator (IMU bias, DVL dropout) to test it |
 | Thruster failure and saturation handling | the allocator, which takes the geometry matrix: a failed thruster is a zeroed column, and the pseudo-inverse is recomputed | A fault flag in the interface and tests of what the controller does when forces become unreachable |
-| Model-uncertainty and fault studies | the simulator parameters (`VehicleParams`, `ThrusterConfig`) and the scenarios | Experiments in `experiments/`, same 20-seed method |
+| Fault studies | the simulator parameters (`VehicleParams`, `ThrusterConfig`, `SimulatedVehicle(thrust_gain=...)`) and the scenarios | Experiments in `experiments/`, same 20-seed method; the model-uncertainty study (`docs/model_uncertainty.md`) is the template |
 
 ## Known design weaknesses
 
@@ -148,8 +148,9 @@ These are real, and they are where the next work should look:
   velocity from it.
 - **`dt` has two sources** (the caller for the controller and filter, timestamps for guidance). They agree in
   the simulator and need a single clock on hardware.
-- **Guidance divides by segment length**, so equal consecutive waypoints can produce `NaN` (both languages).
-  Waypoints should be validated when the mission is loaded.
+- **Guidance checks its input only at construction** (no waypoints, non-finite values, bad parameters). A `NaN` in
+  a measurement passes straight through to the references. A depth-only segment is handled (see
+  `docs/cpp_guidance.md`), but a vertical leg in the middle of a mission is flown during the next leg, not at the point.
 - **The log carries simulator ground truth** (`true_*` columns) that a hardware run cannot fill, and does
   not log guidance's `done` flag.
 
@@ -172,4 +173,4 @@ These are real, and they are where the next work should look:
 | `tools/make_parity_traces.py` | writes the Python logs that the C++ parity tests replay |
 | `tools/make_readme_assets.py` | draws the README banner, the architecture diagram and the mission animation from the real simulation run (`docs/assets/`) |
 | `run_demo.py` | runs the scenarios, writes plots and `metrics.json` |
-| `experiments/` | reproducible studies: depth filter, single-gain sweeps, Python-vs-C++ comparison |
+| `experiments/` | reproducible studies: depth filter, single-gain sweeps, Python-vs-C++ comparison, model uncertainty |

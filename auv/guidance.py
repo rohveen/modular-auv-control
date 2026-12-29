@@ -1,13 +1,36 @@
-"""Line-of-sight waypoint guidance: Measurement -> (Reference, done)."""
+"""Line-of-sight waypoint guidance: Measurement -> (Reference, done).
+
+Waypoints are validated when the guidance is built (at least one, each three finite numbers,
+positive lookahead, non-negative cruise speed and depth rate). A leg with the same x-y as the
+previous point is a pure depth change: it has no direction, so the vehicle heads straight for the
+point and the depth reference goes to the leg's depth (rate limited). Once above the point the
+vehicle holds its heading and stops. Like any leg it ends within `accept` of its end; the last
+leg, if it is a dive, ends within `finish_radius` of the point in 3-D, i.e. at its depth.
+"""
 import numpy as np
 
 from .interfaces import Measurement, Reference
+
+# A leg shorter than this in x-y has no direction (it is a pure depth change at one spot).
+MIN_LEG = 1e-9   # m
 
 
 class LOSGuidance:
     def __init__(self, waypoints, cruise=0.5, lookahead=2.0, accept=1.0, finish_radius=0.5,
                  max_depth_rate=0.5):
+        waypoints = list(waypoints)
+        if not waypoints:
+            raise ValueError("LOSGuidance needs at least one waypoint")
         self.waypoints = [np.array(w, float) for w in waypoints]
+        for i, w in enumerate(self.waypoints):
+            if w.shape != (3,) or not np.all(np.isfinite(w)):
+                raise ValueError(f"waypoint {i} must be three finite numbers [x, y, z]")
+        if not lookahead > 0.0:
+            raise ValueError("lookahead must be positive")
+        if not cruise >= 0.0:
+            raise ValueError("cruise must not be negative")
+        if not max_depth_rate >= 0.0:
+            raise ValueError("max_depth_rate must not be negative")
         self.cruise, self.lookahead = cruise, lookahead
         self.accept, self.finish_radius = accept, finish_radius
         self.max_depth_rate = max_depth_rate   # m/s, max depth reference change rate
@@ -22,7 +45,7 @@ class LOSGuidance:
         seg = p1[:2] - p0[:2]
         L = np.linalg.norm(seg)
         d = pos[:2] - p0[:2]
-        along = d @ seg / L
+        along = d @ seg / L if L > MIN_LEG else 0.0
         dist = np.linalg.norm(p1[:2] - pos[:2])
         return p0, p1, seg, L, d, along, dist
 
@@ -49,7 +72,10 @@ class LOSGuidance:
             p0, p1, seg, L, d, along, dist = self._segment(pos)
             last = self.i == n_seg - 1
             if last:
-                if dist < self.finish_radius or along > L:
+                reached = dist < self.finish_radius
+                if L <= MIN_LEG:   # a final dive is finished at its depth, not just above its point
+                    reached = np.sqrt(dist * dist + (pos[2] - p1[2]) ** 2) < self.finish_radius
+                if reached or along > L:
                     return Reference(depth=self._limited_depth(p1[2], dt), heading=self.last_heading), True
                 break
             if dist < self.accept or along > L:
@@ -57,8 +83,18 @@ class LOSGuidance:
                 continue
             break
 
-        alpha = np.arctan2(seg[1], seg[0])
-        cross = -d[0] * np.sin(alpha) + d[1] * np.cos(alpha)
+        if L > MIN_LEG:
+            alpha = np.arctan2(seg[1], seg[0])
+            cross = -d[0] * np.sin(alpha) + d[1] * np.cos(alpha)
+        elif dist > self.finish_radius:
+            # a pure depth change: the leg has no direction, so head straight for its point
+            alpha = np.arctan2(p1[1] - pos[1], p1[0] - pos[0])
+            cross = 0.0
+        else:
+            # already above the point: hold the heading (the bearing to it is just noise) while
+            # the depth is reached
+            alpha = self.last_heading
+            cross = 0.0
         psi_d = alpha + np.arctan2(-cross, self.lookahead)
         self.last_heading = psi_d
 
@@ -66,7 +102,10 @@ class LOSGuidance:
         speed = self.cruise * max(0.0, np.cos(err))
         if last:
             speed = min(speed, 0.5 * dist + 0.05)
+        if L <= MIN_LEG and dist <= self.finish_radius:
+            speed = 0.0
 
-        z_d = self._limited_depth(p0[2] + (p1[2] - p0[2]) * np.clip(along / L, 0.0, 1.0), dt)
+        frac = np.clip(along / L, 0.0, 1.0) if L > MIN_LEG else 1.0   # a pure depth change: go to its depth
+        z_d = self._limited_depth(p0[2] + (p1[2] - p0[2]) * frac, dt)
 
         return Reference(depth=z_d, heading=psi_d, surge=speed, sway=0.0), False

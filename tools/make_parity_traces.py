@@ -53,24 +53,34 @@ def write_controller_cases(path, gains, n=1000, seed=11):
             f.write(",".join(repr(float(v)) for v in row) + "\n")
 
 
-def write_guidance_cases(path, n_cases=60, seed=5):
+def write_guidance_cases(path, n_cases=60, n_vertical=20, seed=5):
     """Synthetic measurement sequences with random missions, for the guidance parity test.
 
     Each case: 3-6 random waypoints, then a noisy walk along the path with random yaw, an
     occasional jump forward (so a segment is passed without getting close), timestamp gaps and
-    repeated timestamps. The Python guidance's replies are recorded.
+    repeated timestamps. The last n_vertical cases contain a leg that only changes depth (same x-y
+    as the point before it: at the start, in the middle or at the end). The Python guidance's
+    replies are recorded.
     Lines:  W,case,x,y,z   and   S,case,t,x,y,z,roll,pitch,yaw,depth,heading,surge,sway,done
     """
     rng = np.random.default_rng(seed)
     with open(path, "w") as f:
         f.write("# guidance cases\n")
-        for case in range(n_cases):
+        for case in range(n_cases + n_vertical):
+            vertical = case >= n_cases
             while True:
                 wps = [np.array([rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(0, 5)])
                        for _ in range(rng.integers(3, 7))]
                 start = np.array([rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(0, 5)])
+                if vertical:
+                    # copy the x-y of the point before into one leg, with a different depth
+                    where = int(rng.integers(0, len(wps)))
+                    before = start if where == 0 else wps[where - 1]
+                    wps[where] = np.array([before[0], before[1], rng.uniform(0, 5)])
                 pts = [start, *wps]
-                if all(np.linalg.norm(a[:2] - b[:2]) > 3.0 for a, b in zip(pts[:-1], pts[1:])):
+                gaps = [np.linalg.norm(a[:2] - b[:2]) for a, b in zip(pts[:-1], pts[1:])]
+                if sum(g < 1e-9 for g in gaps) == (1 if vertical else 0) and \
+                        all(g > 3.0 for g in gaps if g >= 1e-9):
                     break
             for w in wps:
                 f.write(f"W,{case},{float(w[0])!r},{float(w[1])!r},{float(w[2])!r}\n")
@@ -84,7 +94,7 @@ def write_guidance_cases(path, n_cases=60, seed=5):
                 while k < len(lengths) - 1 and rem > lengths[k]:
                     rem -= lengths[k]
                     k += 1
-                u = min(rem / lengths[k], 1.0)
+                u = min(rem / lengths[k], 1.0) if lengths[k] > 1e-9 else 1.0
                 pos = pts[k] + (pts[k + 1] - pts[k]) * u
                 pos = pos + np.array([rng.normal(0, 0.4), rng.normal(0, 0.4), rng.normal(0, 0.1)])
                 eta = np.array([*pos, rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(-7, 7)])

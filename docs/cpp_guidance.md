@@ -23,12 +23,18 @@ is kept identical so the two can be read side by side.
 * The path starts where the vehicle is at the first update, and a first update that is already within
   the finish radius of the last waypoint returns `done` at once, holding the vehicle's own heading. Its depth reference is the final waypoint depth directly, because the
   depth rate limiter starts at whatever target it is first given (in both versions).
-* Zero-length segments (two equal consecutive waypoints, or a vehicle that starts exactly on the first
-  waypoint) divide by zero in the along-track calculation. Both versions then behave the same, by IEEE
-  rules: the comparisons involving the resulting `NaN` are false, so a vehicle already inside the accept
-  radius still moves on to the next segment. If it is not inside that radius, the reference heading and
-  depth become `NaN`. That is a limitation of both implementations, not something the C++ port adds.
-  Waypoint lists should not contain duplicates.
+* Waypoints are validated when the guidance is built (both languages raise: an empty list, a non-finite
+  waypoint, a lookahead that is not positive, a negative cruise speed or depth rate). Python raises
+  `ValueError`; C++ throws `std::invalid_argument`, which pybind11 turns into `ValueError`.
+* A segment with the same x-y as the point before it (a waypoint that only changes depth, a repeated waypoint,
+  or a first waypoint right above the start) has no direction. Earlier versions divided by its zero length
+  and produced `NaN` references. Now such a segment is a pure depth change: the vehicle heads straight for
+  its point (or holds its heading and stops once within `finish_radius` of it), the depth reference goes to the
+  segment's depth at the rate limit, and the segment ends like any other within `accept` of its end. A *last*
+  segment that is a dive ends within `finish_radius` of the point in 3-D, i.e. at its depth, so a mission that
+  ends with a dive does not finish while the vehicle is still shallow. A vertical segment in the middle ends
+  at once if the vehicle is within `accept` of the point, so its depth change happens during the next leg,
+  at the rate limit, not at the point.
 
 ## How the port is checked
 

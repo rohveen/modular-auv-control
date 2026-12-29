@@ -31,18 +31,20 @@ def no_depth_filter(vehicle):
 
 
 def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filter, depth_sigma=None,
-             backend="python"):
+             backend="python", params=None, thrust_gain=1.0):
     """0.5 -> 2.5 m depth step and 0 -> 60 deg heading step at t = 1 s, with current and gusts.
 
     depth_filter is a function vehicle -> filter (or None for raw depth), so the filter can see
     the vehicle's noise settings. depth_sigma overrides the simulator's depth noise [m].
     backend is "python" or "cpp" (see auv/backends.py): which controller and allocator run.
+    params (VehicleParams) and thrust_gain change the simulated vehicle but not the controller,
+    which is how model error is studied (experiments/model_uncertainty.py).
     Returns (log, metrics).
     """
     z0, z1, psi1, t_step = STEP["z0"], STEP["z1"], STEP["psi1"], STEP["t_step"]
     veh = SimulatedVehicle(current=CURRENT, gust_amp=GUST, noise=noise,
                            seed=STEP_SEED if seed is None else seed,
-                           eta0=[0, 0, z0, 0, 0, 0])
+                           eta0=[0, 0, z0, 0, 0, 0], params=params, thrust_gain=thrust_gain)
     if depth_sigma is not None:
         veh.sigma[2] = depth_sigma
 
@@ -64,10 +66,10 @@ def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filte
 
 
 def run_mission(current, gust, noise=True, seed=2, gains=None, depth_filter=default_depth_filter,
-                backend="python"):
+                backend="python", params=None, thrust_gain=1.0):
     """Four-waypoint LOS mission. Returns (log, path, cross_track_error, summary)."""
     veh = SimulatedVehicle(current=current, gust_amp=gust, seed=seed, noise=noise,
-                           eta0=[0, 0, 0.5, 0, 0, 0])
+                           eta0=[0, 0, 0.5, 0, 0, 0], params=params, thrust_gain=thrust_gain)
     guid = make_guidance(backend, WAYPOINTS, cruise=0.5, lookahead=2.0)
     log = run(veh, make_controller(backend, gains), make_allocator(backend), guid.update, 250.0,
               depth_filter=depth_filter(veh))

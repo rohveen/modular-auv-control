@@ -2,7 +2,8 @@
 // reference, the previous timestamp), so it is compared over whole sequences:
 //  * the Python mission logs: replay each logged measurement, compare the reference;
 //  * synthetic sequences with random waypoints, skipped segments, timestamp gaps and repeated
-//    timestamps (guidance_cases.csv), which the standard mission never produces.
+//    timestamps (guidance_cases.csv), which the standard mission never produces; the last 20 have a
+//    leg that only changes depth (same x-y as the point before it).
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -66,7 +67,7 @@ struct Case {
 TEST(GuidanceParity, MissionWithCurrent) { expect_mission_replay("mission.csv"); }
 TEST(GuidanceParity, MissionInStillWater) { expect_mission_replay("mission_still.csv"); }
 
-TEST(GuidanceParity, RandomMissionsWithSkippedSegmentsAndOddTimestamps) {
+TEST(GuidanceParity, RandomMissionsWithSkippedSegmentsOddTimestampsAndDiveLegs) {
   std::ifstream in(trace("guidance_cases.csv"));
   ASSERT_TRUE(in.is_open());
   // "W,case,x,y,z" is a waypoint; "S,case,t,x,y,z,roll,pitch,yaw,depth,heading,surge,sway,done" a step.
@@ -94,7 +95,7 @@ TEST(GuidanceParity, RandomMissionsWithSkippedSegmentsAndOddTimestamps) {
       cases[id].steps.push_back(s);
     }
   }
-  ASSERT_EQ(cases.size(), 60u);
+  ASSERT_EQ(cases.size(), 80u);  // 60 random missions + 20 with a leg that only changes depth
 
   double worst = 0.0;
   std::size_t steps = 0, finished = 0, max_segment = 0;

@@ -5,6 +5,10 @@
 // guidance steers toward the point on the current segment a fixed lookahead distance ahead of the
 // vehicle's cross-track offset, advances to the next segment when the vehicle is within `accept` of
 // the segment end (or has passed it), and reports `done` on the last segment.
+//
+// A segment with the same x-y as the previous point is a pure depth change: it has no direction, so
+// the vehicle heads straight for the point and the depth reference goes to the segment's depth
+// (rate limited).
 #pragma once
 
 #include <optional>
@@ -30,7 +34,8 @@ struct GuidanceOutput {
 
 class LOSGuidance {
  public:
-  // Throws std::invalid_argument for an empty waypoint list or a negative max_depth_rate.
+  // Throws std::invalid_argument for an empty waypoint list, a non-finite waypoint, a lookahead that
+  // is not positive, or a negative cruise speed or max_depth_rate.
   explicit LOSGuidance(std::vector<Vec3> waypoints, const GuidanceParams& params = GuidanceParams());
 
   GuidanceOutput update(const Measurement& meas);

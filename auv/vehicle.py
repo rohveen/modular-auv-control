@@ -49,7 +49,7 @@ def restoring(params, eta):
 
 class SimulatedVehicle(VehicleInterface):
     def __init__(self, params=None, thrusters=None, dt=0.02, current=(0.0, 0.0, 0.0),
-                 gust_amp=0.0, noise=True, seed=0, eta0=None):
+                 gust_amp=0.0, noise=True, seed=0, eta0=None, thrust_gain=1.0):
         self.p = params or VehicleParams()
         self.thr = thrusters or ThrusterConfig()
         self.dt = dt
@@ -63,6 +63,11 @@ class SimulatedVehicle(VehicleInterface):
         eta0 = np.zeros(6) if eta0 is None else np.array(eta0, float)
         self.x = np.concatenate([eta0, np.zeros(6), np.zeros(self.thr.n)])
         self.cmd = np.zeros(self.thr.n)
+        # actual thrust = thrust_gain x commanded thrust, per thruster (a scalar applies to all):
+        # a calibration error, a weak or dead thruster (0). The controller does not know about it.
+        self.thrust_gain = np.broadcast_to(np.asarray(thrust_gain, float), (self.thr.n,)).copy()
+        if np.any(self.thrust_gain < 0.0) or not np.all(np.isfinite(self.thrust_gain)):
+            raise ValueError("thrust_gain must be finite and not negative")
         self.t = 0.0
         # measurement noise std: [x y z], [roll pitch yaw], [u v w], [p q r]
         self.sigma = np.array([0.05, 0.05, 0.01, 0.003, 0.003, 0.005,
@@ -90,7 +95,7 @@ class SimulatedVehicle(VehicleInterface):
         Mv, Iw = self.M[:3] * v, self.M[3:] * w
         C = np.concatenate([np.cross(w, Mv), np.cross(v, Mv) + np.cross(w, Iw)])
         D = (self.lin + self.quad * np.abs(nu_r)) * nu_r
-        tau = self.thr.B @ thr
+        tau = self.thr.B @ (self.thrust_gain * thr)
         nu_r_dot = (tau - C - D - restoring(self.p, eta)) / self.M
         nu_dot = nu_r_dot.copy()
         # nu = nu_r + nu_c, with nu_c = R^T vc rotating with the body

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 #include "auv/guidance.hpp"
@@ -22,6 +23,52 @@ TEST(Guidance, RejectsAnEmptyMissionAndANegativeDepthRate) {
   GuidanceParams p;
   p.max_depth_rate = -0.1;
   EXPECT_THROW(LOSGuidance({Vec3(1, 0, 0)}, p), std::invalid_argument);
+}
+
+TEST(Guidance, RejectsNonFiniteWaypointsAndBadParameters) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_THROW(LOSGuidance({Vec3(1, 0, 0), Vec3(nan, 0, 0)}), std::invalid_argument);
+  for (int which = 0; which < 3; ++which) {
+    GuidanceParams p;
+    if (which == 0) p.lookahead = 0.0;
+    if (which == 1) p.cruise = -0.1;
+    if (which == 2) p.max_depth_rate = nan;
+    EXPECT_THROW(LOSGuidance({Vec3(1, 0, 0)}, p), std::invalid_argument) << "case " << which;
+  }
+}
+
+TEST(Guidance, ALegThatOnlyChangesDepthIsLeftNearItsPointWithoutNaN) {
+  LOSGuidance g({Vec3(4, 0, 1.0), Vec3(4, 0, 3.0), Vec3(4, 4, 3.0)});
+  g.update(at(0.0, 0, 0, 0.5));
+  g.update(at(0.02, 3.8, 0, 1.0));  // within `accept` of waypoint 1: that leg and the dive are left
+  const GuidanceOutput o = g.update(at(0.04, 3.9, 0, 1.0));
+  EXPECT_EQ(g.segment(), 2u);
+  EXPECT_TRUE(std::isfinite(o.ref.depth) && std::isfinite(o.ref.heading) && std::isfinite(o.ref.surge));
+  EXPECT_FALSE(o.done);
+}
+
+TEST(Guidance, AVerticalLegHeadsStraightForItsPointFromAFarAndHoldsStillAboveIt) {
+  GuidanceParams p;
+  p.accept = 0.3;
+  LOSGuidance g({Vec3(4, 0, 3.0), Vec3(4, 0, 1.0)}, p);
+  g.update(at(0.0, 0, 0, 0.5));
+  g.update(at(0.02, 3.9, 0, 3.0));  // leg 0 left, now on the vertical leg
+  ASSERT_EQ(g.segment(), 1u);
+  const GuidanceOutput far = g.update(at(0.04, 4.0, -2.0, 3.0));
+  EXPECT_NEAR(far.ref.heading, M_PI / 2, 1e-12);  // straight at the point
+  EXPECT_GT(far.ref.surge, 0.0);
+  const GuidanceOutput above = g.update(at(0.06, 4.0, 0.1, 3.0));
+  EXPECT_EQ(above.ref.surge, 0.0);
+  EXPECT_NEAR(above.ref.heading, M_PI / 2, 1e-12);  // heading held
+  EXPECT_FALSE(above.done);                          // not at depth yet
+}
+
+TEST(Guidance, AFinalDiveIsDoneAtItsDepthNotJustAboveItsPoint) {
+  LOSGuidance g({Vec3(4, 0, 1.0), Vec3(4, 0, 3.0)});
+  g.update(at(0.0, 0, 0, 0.5));
+  EXPECT_FALSE(g.update(at(0.02, 4.0, 0.0, 1.0)).done);   // above the point, 2 m too shallow
+  EXPECT_FALSE(g.update(at(0.04, 4.0, 0.0, 2.4)).done);   // 0.6 m short of the depth
+  EXPECT_TRUE(g.update(at(0.06, 4.0, 0.0, 2.8)).done);
 }
 
 TEST(Guidance, StraightLegStartsAtCruiseSpeedHeadingAlongTheLegAtTheStartDepth) {
