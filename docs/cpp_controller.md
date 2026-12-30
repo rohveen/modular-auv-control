@@ -17,6 +17,21 @@ side. Only the language differs.
 | `np.concatenate([force, [k, m, n]])` | `tau << force, k, m, n;` | Comma initializer. |
 | `(angle + pi) % (2 pi) - pi` | `fmod`, then add one period if negative | C++ `%` does not work on doubles, and `fmod` keeps the sign of its first argument; Python's `%` does not. |
 
+## The roll and pitch integral
+
+Added 2026-12-29 as an option (`attitude_ki`, default 0, which leaves the loop a PD). It is the same
+conditional-integration pattern as depth and heading: each axis integrates `-ki * angle * dt` only
+while its angle is inside `i_zone.attitude` (20 deg) and the integral is clamped to
+`i_limit.attitude` (4 N m). Python keeps `i_roll`, `i_pitch`; C++ keeps `i_roll_`, `i_pitch_`; both are
+cleared by `reset()`. In the pybind11 constructor, `i_limit` is now a 4-tuple (depth, heading,
+attitude, speed) and `i_zone` a 3-tuple (depth, heading, attitude); `attitude_ki` is a new argument.
+
+Checked by unit tests in both languages (the integral removes a steady offset, the clamp holds,
+nothing winds up outside the zone, `reset()` clears it) and by `ControllerParity.AttitudeIntegralSequences`:
+40 sequences of 300 steps with ki = 6, tilts from 3 to 40 deg, so both the zone and the clamp are
+exercised. Mutation checks: scaling the clamp by 0.99 and doubling the zone each make the parity
+test fail (the second also fails the unit test).
+
 ## The heading filter
 
 `cpp/src/heading_filter.cpp` ports `HeadingRefFilter` (written by hand by the project owner; the only

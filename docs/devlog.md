@@ -129,4 +129,12 @@ Next: roadmap step 3 (physical modelling, estimation, fault handling).
 
 `SimulatedVehicle` gained `thrust_gain` (per-thruster actual/commanded thrust, default 1, nominal runs unchanged bit for bit) and `run_step`/`run_mission` accept `params` and `thrust_gain`.
 
-Next, in the agreed order: thruster model from data (dead zone, asymmetric thrust, lag), then estimation, then fault handling. Open decision: integral action on roll and pitch (touches both languages and the parity tests).
+Next, in the agreed order: thruster model from data (dead zone, asymmetric thrust, lag), then estimation, then fault handling. Open decision: integral action on roll and pitch (touches both languages and the parity tests). Resolved on 2026-12-29, below.
+
+## 2026-12-29 - attitude loop: cause of the 10.8 deg peak, and what gains can and cannot do
+
+**Cause isolated.** The nominal pitch peak is a plateau of about 10 deg while surge is 0.47 m/s and heave 0.15 m/s, not a transient. Setting the surge and heave added masses equal brings it to 0.1 deg; each one on its own scales it (surge +30 % gives 6.5 deg, heave +30 % gives 34 deg); sway and rotational added mass do nothing. It is the Munk moment, proportional to u*w*(surge added mass - heave added mass), which a PD attitude loop with kp 4 N m/rad only partly resists. The simple estimate (0.62 N m) and the commanded torque (about 0.73 N m) agree in order of magnitude, not exactly.
+
+**Study** (`experiments/attitude_study.py`, `docs/attitude_study.md`): eleven candidate loops, each on the nominal mission, six worst cases and the same 100 Monte Carlo draws, with a pitch-release test at two thruster lags. Bar 1 was written first. A stiffer PD (kp 24) passed it but rings against the 0.15 s thruster lag (analytic phase margin about 0 deg), so I added a ringing bar before running the PID candidates, and say so. No candidate passes both bars. PID at kp 4 does not clear bar 1 (the integral is too slow); PID at kp 8 to 12 clears the Monte Carlo and nominal criteria but misses the worst-case and doubled-lag ringing limits.
+
+**Decision.** Defaults unchanged (PD 4 / 1.5, ki 0). The integral term is implemented in Python and C++ with unit, parity and mutation checks, and is available as an option. The tilt problem is not one that gains alone fix within the thruster lag; the next step is the thruster model, then feedforward of the Munk moment.

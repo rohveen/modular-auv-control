@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
 
+from auv.controller import Gains
 from auv.scenarios import CURRENT, GUST, run_mission, run_step
 from auv.vehicle import VehicleParams
 
@@ -80,11 +81,15 @@ def make_vehicle(values):
     return p, gain
 
 
-def evaluate(values, seed):
-    """One perturbed vehicle, one noise seed: the step and the mission. Returns metrics and pass."""
+def evaluate(values, seed, attitude=None):
+    """One perturbed vehicle, one noise seed: the step and the mission. Returns metrics and pass.
+
+    attitude: optional (kp, kd) or (kp, kd, ki) for the roll/pitch loop; None keeps the default gains."""
     params, gain = make_vehicle(values)
-    slog, sm = run_step(seed=seed, params=params, thrust_gain=gain)
-    mlog, _, cte, ms = run_mission(CURRENT, GUST, seed=seed, params=params, thrust_gain=gain)
+    gains = None if attitude is None else Gains(attitude=tuple(attitude[:2]),
+                                                attitude_ki=attitude[2] if len(attitude) > 2 else 0.0)
+    slog, sm = run_step(seed=seed, params=params, thrust_gain=gain, gains=gains)
+    mlog, _, cte, ms = run_mission(CURRENT, GUST, seed=seed, params=params, thrust_gain=gain, gains=gains)
     depth = sm["depth_step_0.5m_to_2.5m"]
     m = {
         "cross_track_rmse_m": ms["cross_track_rmse_m"],
@@ -94,6 +99,7 @@ def evaluate(values, seed):
         "depth_overshoot_pct": depth["overshoot_pct"],
         "depth_sse_m": abs(depth["steady_state_error"]),
         "heading_overshoot_pct": sm["heading_step_0_to_60deg"]["overshoot_pct"],
+        "heading_settling_s": sm["heading_step_0_to_60deg"]["settling_time_s"],   # not in METRICS: used by attitude_study.py
         "peak_thruster_N": max(sm["peak_thruster_cmd_N"], float(np.max(np.abs(mlog["u_cmd"])))),
         "mission_time_s": ms["mission_time_s"],
     }
@@ -103,8 +109,8 @@ def evaluate(values, seed):
 
 
 def job(args):
-    values, seed = args
-    return evaluate(values, seed)
+    values, seed, attitude = args
+    return evaluate(values, seed, attitude)
 
 
 def aggregate(runs):
@@ -127,18 +133,18 @@ def draw_mc(rng):
     return d
 
 
-def run_study(factors=None, levels=None, seeds=20, draws=100, workers=2, mc_seed=0, log=print):
+def run_study(factors=None, levels=None, seeds=20, draws=100, workers=2, mc_seed=0, log=print, attitude=None):
     factors = list(FACTORS) if factors is None else factors
     levels = levels or {}
-    sweep_jobs = [({}, s) for s in range(seeds)]       # nominal vehicle
+    sweep_jobs = [({}, s, attitude) for s in range(seeds)]       # nominal vehicle
     keys = [("nominal", 0)]
     for f in factors:
         for lv in levels.get(f, FACTORS[f][2]):
-            sweep_jobs += [({f: lv}, s) for s in range(seeds)]
+            sweep_jobs += [({f: lv}, s, attitude) for s in range(seeds)]
             keys.append((f, lv))
     rng = np.random.default_rng(mc_seed)
     mc_draws = [draw_mc(rng) for _ in range(draws)]
-    mc_jobs = [(d, i) for i, d in enumerate(mc_draws)]
+    mc_jobs = [(d, i, attitude) for i, d in enumerate(mc_draws)]
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=workers) as ex:
         log(f"{len(sweep_jobs)} sweep runs and {len(mc_jobs)} Monte Carlo runs on {workers} workers ...")

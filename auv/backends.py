@@ -51,9 +51,10 @@ class CppController:
         lim, zone = g.i_limit, g.i_zone
         self._c = cpp_module().Controller(
             depth=tuple(g.depth), heading=tuple(g.heading), attitude=tuple(g.attitude),
+            attitude_ki=float(g.attitude_ki),
             surge=tuple(g.surge), sway=tuple(g.sway),
-            i_limit=(lim["depth"], lim["heading"], lim["speed"]),
-            i_zone=(zone["depth"], zone["heading"]),
+            i_limit=(lim["depth"], lim["heading"], lim["attitude"], lim["speed"]),
+            i_zone=(zone["depth"], zone["heading"], zone["attitude"]),
             heading_rate=None if g.heading_rate is None else float(g.heading_rate))
 
     def reset(self):

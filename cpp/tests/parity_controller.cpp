@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -77,6 +78,43 @@ void expect_cases_match(const char* name, const auv::Gains& gains) {
   EXPECT_LT(worst, 1e-9) << name << ": largest tau difference from Python was " << worst;
 }
 
+// Sequences of steps (the integrator state is carried), one fresh controller per case.
+void expect_sequences_match(const char* name, const auv::Gains& gains) {
+  std::ifstream in(trace(name));
+  ASSERT_TRUE(in.is_open());
+  std::string line;
+  std::getline(in, line);  // comment line
+  int rows = 0;
+  double worst = 0.0, largest_tau_pitch = 0.0;
+  int current = -1;
+  std::optional<auv::VehicleController> controller;
+  while (std::getline(in, line)) {
+    std::stringstream ss(line);
+    std::string cell;
+    std::vector<double> v;
+    while (std::getline(ss, cell, ',')) v.push_back(std::stod(cell));
+    ASSERT_EQ(v.size(), 24u);  // case, dt, eta(6), nu(6), ref(4), tau(6)
+    if (static_cast<int>(v[0]) != current) {
+      current = static_cast<int>(v[0]);
+      controller.emplace(gains);
+    }
+    auv::Measurement meas;
+    for (int i = 0; i < 6; ++i) {
+      meas.eta(i) = v[2 + i];
+      meas.nu(i) = v[8 + i];
+    }
+    const auv::Reference ref{v[14], v[15], v[16], v[17]};
+    auv::Vec6 expected;
+    for (int i = 0; i < 6; ++i) expected(i) = v[18 + i];
+    const auv::Vec6 tau = controller->update(meas, ref, v[1]);
+    worst = std::max(worst, (tau - expected).cwiseAbs().maxCoeff());
+    largest_tau_pitch = std::max(largest_tau_pitch, std::abs(expected(4)));
+    ++rows;
+  }
+  EXPECT_EQ(rows, 40 * 300);
+  EXPECT_LT(worst, 1e-9) << name << ": largest tau difference from Python was " << worst;
+}
+
 }  // namespace
 
 TEST(ControllerParity, StepScenarioWithHeadingFilter) { expect_replay_matches("step.csv", auv::Gains()); }
@@ -88,3 +126,10 @@ TEST(ControllerParity, WaypointMissionWithoutFilter) { expect_replay_matches("mi
 // angle wrapping is used), depth errors on both sides of the integration zone, all four references.
 TEST(ControllerParity, RandomSingleStepsWithoutFilter) { expect_cases_match("controller_cases.csv", filter_off()); }
 TEST(ControllerParity, RandomSingleStepsWithHeadingFilter) { expect_cases_match("controller_cases_filter.csv", auv::Gains()); }
+
+// Roll/pitch integral with a large ki: tilts inside and outside the 20 deg zone, clamp reached.
+TEST(ControllerParity, AttitudeIntegralSequences) {
+  auv::Gains g;
+  g.attitude_ki = 6.0;
+  expect_sequences_match("attitude_sequences.csv", g);
+}

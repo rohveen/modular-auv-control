@@ -301,3 +301,38 @@ def test_vertical_leg_holds_heading_and_stops_above_its_point():
     g2.i = 1
     ref2, _ = g2.update(Measurement(0.02, np.array([4.0, -2.0, 3.0, 0, 0, 0.0]), np.zeros(6)))
     assert abs(ref2.heading - np.pi / 2) < 1e-12 and ref2.surge > 0.0
+
+
+def _level_meas(roll=0.0, pitch=0.0):
+    return Measurement(t=0.0, eta=np.array([0.0, 0.0, 2.0, roll, pitch, 0.0]), nu=np.zeros(6))
+
+
+def test_attitude_integral_is_off_by_default_and_pushes_against_a_steady_tilt_when_on():
+    from auv.controller import Gains
+    ref = Reference(depth=2.0, heading=0.0, surge=0.0, sway=0.0)
+    pd = VehicleController()
+    tau = pd.update(_level_meas(pitch=0.1), ref, 0.01)
+    for _ in range(100):
+        tau_pd = pd.update(_level_meas(pitch=0.1), ref, 0.01)
+    assert abs(tau_pd[4] - tau[4]) < 1e-12  # PD: same torque every step
+    pid = VehicleController(Gains(attitude_ki=2.0))
+    for _ in range(101):
+        tau_pid = pid.update(_level_meas(pitch=0.1), ref, 0.01)
+    assert abs(tau_pid[4] - (-4.0 * 0.1 - 2.0 * 0.1 * 0.01 * 101)) < 1e-9
+    assert tau_pid[3] == 0.0  # roll is level: its integrator stays at zero
+
+
+def test_attitude_integral_is_clamped_only_acts_inside_its_zone_and_resets():
+    from auv.controller import Gains
+    ref = Reference(depth=2.0, heading=0.0, surge=0.0, sway=0.0)
+    g = Gains(attitude_ki=50.0)
+    inside = VehicleController(g)
+    for _ in range(2000):
+        tau = inside.update(_level_meas(roll=0.3), ref, 0.01)
+    assert abs(tau[3] - (-4.0 * 0.3 - 4.0)) < 1e-9  # clamp reached
+    outside = VehicleController(g)
+    for _ in range(2000):
+        tau = outside.update(_level_meas(roll=-0.5), ref, 0.01)
+    assert abs(tau[3] - 4.0 * 0.5) < 1e-12  # beyond 20 deg: no winding
+    inside.reset()
+    assert np.linalg.norm(inside.update(_level_meas(), ref, 0.01)) == 0.0

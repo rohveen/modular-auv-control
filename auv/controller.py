@@ -17,16 +17,18 @@ class Gains:
     depth: tuple = (60.0, 8.0, 70.0)
     # heading loop: kp [N m/rad], ki [N m/(rad s)], kd [N m s/rad]
     heading: tuple = (4.0, 0.8, 3.0)
-    # roll and pitch leveling: kp [N m/rad], kd [N m s/rad]
+    # roll and pitch leveling: kp [N m/rad], kd [N m s/rad]; ki [N m/(rad s)] is the integral gain
     attitude: tuple = (4.0, 1.5)
+    attitude_ki: float = 0.0
     # body-frame surge speed loop: kp [N s/m], ki [N/m]
     surge: tuple = (40.0, 10.0)
     # body-frame sway speed loop: kp [N s/m], ki [N/m]
     sway: tuple = (40.0, 10.0)
-    # integrator clamps: depth [N], heading [N m], speed loops [N]
-    i_limit: dict = field(default_factory=lambda: {"depth": 40.0, "heading": 1.5, "speed": 20.0})
-    # integrate only when |error| is inside this zone: depth [m], heading [rad]
-    i_zone: dict = field(default_factory=lambda: {"depth": 0.3, "heading": np.radians(20.0)})
+    # integrator clamps: depth [N], heading and roll/pitch [N m], speed loops [N]
+    i_limit: dict = field(default_factory=lambda: {"depth": 40.0, "heading": 1.5, "attitude": 4.0, "speed": 20.0})
+    # integrate only when |error| is inside this zone: depth [m], heading and roll/pitch [rad]
+    i_zone: dict = field(default_factory=lambda: {"depth": 0.3, "heading": np.radians(20.0),
+                                                  "attitude": np.radians(20.0)})
     # heading reference rate limit [rad/s]; None disables the filter
     heading_rate: float = np.radians(50.0)
 
@@ -72,6 +74,7 @@ class VehicleController:
 
     def reset(self):
         self.i_depth = self.i_head = self.i_surge = self.i_sway = 0.0
+        self.i_roll = self.i_pitch = 0.0
         if self.heading_filter is not None:
             self.heading_filter.reset()
 
@@ -103,9 +106,14 @@ class VehicleController:
             self.i_head = self._clamp(self.i_head + g.heading[1] * e_psi * dt, lim["heading"])
         n = g.heading[0] * e_psi + self.i_head - g.heading[2] * psi_dot
 
-        # roll / pitch leveling (PD)
-        k = -g.attitude[0] * phi - g.attitude[1] * meas.nu[3]
-        m = -g.attitude[0] * theta - g.attitude[1] * meas.nu[4]
+        # roll / pitch leveling (PID; with attitude_ki = 0 this is the PD loop). Conditional integration,
+        # like depth and heading: no windup while the vehicle is far from level, and a clamp.
+        if abs(phi) < g.i_zone["attitude"]:
+            self.i_roll = self._clamp(self.i_roll - g.attitude_ki * phi * dt, lim["attitude"])
+        if abs(theta) < g.i_zone["attitude"]:
+            self.i_pitch = self._clamp(self.i_pitch - g.attitude_ki * theta * dt, lim["attitude"])
+        k = -g.attitude[0] * phi + self.i_roll - g.attitude[1] * meas.nu[3]
+        m = -g.attitude[0] * theta + self.i_pitch - g.attitude[1] * meas.nu[4]
 
         # body-frame speed loops (PI)
         e_u = ref.surge - meas.nu[0]

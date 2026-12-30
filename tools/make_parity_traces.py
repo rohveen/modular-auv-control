@@ -53,6 +53,29 @@ def write_controller_cases(path, gains, n=1000, seed=11):
             f.write(",".join(repr(float(v)) for v in row) + "\n")
 
 
+def write_attitude_sequences(path, gains, n_cases=40, n_steps=300, seed=13):
+    """Multi-step sequences that exercise the roll/pitch integrator (state carried between steps).
+    Tilts range from 3 to 40 deg and drift slowly, so some steps are inside the integration zone
+    (20 deg) and some outside, and with a large ki the 4 N m clamp is reached in both signs.
+    Row: case, dt, eta(6), nu(6), ref(4), then the 6 outputs tau."""
+    rng = np.random.default_rng(seed)
+    with open(path, "w") as f:
+        f.write("# attitude sequences: case, dt, eta x6, nu x6, ref x4, tau x6\n")
+        for case in range(n_cases):
+            ctrl = VehicleController(gains)
+            dt = rng.choice([0.01, 0.02, 0.05])
+            tilt = rng.uniform(0.05, 0.7, size=2) * rng.choice([-1, 1], size=2)
+            drift = rng.normal(0, 0.002, size=2)
+            for _ in range(n_steps):
+                tilt = tilt + drift + rng.normal(0, 0.005, size=2)
+                eta = np.array([0.0, 0.0, 2.0, tilt[0], tilt[1], rng.uniform(-1, 1)])
+                nu = rng.normal(size=6) * 0.05
+                ref = np.array([2.0, 0.0, 0.0, 0.0])
+                tau = ctrl.update(Measurement(0.0, eta, nu), Reference(*ref), dt)
+                row = [case, dt, *eta, *nu, *ref, *tau]
+                f.write(",".join(repr(float(v)) for v in row) + "\n")
+
+
 def write_guidance_cases(path, n_cases=60, n_vertical=20, seed=5):
     """Synthetic measurement sequences with random missions, for the guidance parity test.
 
@@ -127,6 +150,7 @@ if __name__ == "__main__":
     write_guidance_cases(out / "guidance_cases.csv")
     write_controller_cases(out / "controller_cases.csv", nofilter)
     write_controller_cases(out / "controller_cases_filter.csv", Gains())
+    write_attitude_sequences(out / "attitude_sequences.csv", Gains(attitude_ki=6.0))
     saturated = write_allocator_cases(out / "allocator_cases.csv")
     print(f"{saturated} of 2000 allocator cases saturate")
     print(f"wrote {out / 'step.csv'} ({len(step_log['t'])} rows) and {out / 'mission.csv'} ({len(mission_log['t'])} rows)")

@@ -79,6 +79,48 @@ TEST(Controller, LevelingOpposesRollAndPitch) {
   EXPECT_GT(tau(4), 0.0);
 }
 
+TEST(Controller, AttitudeIntegralPushesAgainstASteadyTilt) {
+  Gains g;
+  g.attitude_ki = 2.0;
+  VehicleController c(g);
+  Measurement m = level_at_rest();
+  m.eta(4) = 0.1;  // pitched up 0.1 rad, held
+  Vec6 first = c.update(m, Reference{0.0, 0.0, 0.0, 0.0}, 0.01);
+  EXPECT_NEAR(first(4), -g.attitude.kp * 0.1 - 2.0 * 0.1 * 0.01, 1e-12);
+  Vec6 tau = first;
+  for (int i = 0; i < 100; ++i) tau = c.update(m, Reference{0.0, 0.0, 0.0, 0.0}, 0.01);
+  EXPECT_NEAR(tau(4), -g.attitude.kp * 0.1 - 2.0 * 0.1 * 0.01 * 101, 1e-9);
+  EXPECT_EQ(tau(3), 0.0);  // roll is level, so its integrator stays at zero
+}
+
+TEST(Controller, AttitudeIntegralIsClampedAndOnlyActsInsideItsZone) {
+  Gains g;
+  g.attitude_ki = 50.0;
+  Measurement m = level_at_rest();
+  m.eta(3) = 0.3;  // 17 deg, inside the 20 deg zone
+  VehicleController c(g);
+  Vec6 tau;
+  for (int i = 0; i < 2000; ++i) tau = c.update(m, Reference{0.0, 0.0, 0.0, 0.0}, 0.01);
+  EXPECT_NEAR(tau(3), -g.attitude.kp * 0.3 - g.i_limit.attitude, 1e-9);  // clamp reached
+  m.eta(3) = -0.5;  // 29 deg, outside the zone: no integration, so no winding
+  VehicleController outside(g);
+  for (int i = 0; i < 2000; ++i) tau = outside.update(m, Reference{0.0, 0.0, 0.0, 0.0}, 0.01);
+  EXPECT_NEAR(tau(3), g.attitude.kp * 0.5, 1e-12);
+}
+
+TEST(Controller, ResetClearsTheAttitudeIntegrators) {
+  Gains g;
+  g.attitude_ki = 5.0;
+  VehicleController c(g);
+  Measurement m = level_at_rest();
+  m.eta(3) = 0.1;
+  m.eta(4) = -0.1;
+  for (int i = 0; i < 200; ++i) c.update(m, Reference{0.0, 0.0, 0.0, 0.0}, 0.01);
+  c.reset();
+  const Vec6 tau = c.update(level_at_rest(), Reference{0.0, 0.0, 0.0, 0.0}, 0.01);
+  EXPECT_EQ(tau.norm(), 0.0);
+}
+
 TEST(Controller, TheDefaultGainsEnableThe50DegPerSecondHeadingFilter) {
   VehicleController c;
   // 90 deg turn requested from a standing start: the filtered reference moves only 0.5 deg in

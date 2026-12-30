@@ -22,6 +22,7 @@ namespace {
 
 using Triple = std::array<double, 3>;
 using Pair = std::array<double, 2>;
+using Quad = std::array<double, 4>;
 
 auv::Measurement measurement(double t, const auv::Vec6& eta, const auv::Vec6& nu) {
   auv::Measurement m;
@@ -44,23 +45,26 @@ PYBIND11_MODULE(_auv_cpp, m) {
 
   // Gains use the same layout as auv.controller.Gains: tuples in the documented order.
   py::class_<auv::VehicleController>(m, "Controller")
-      .def(py::init([](Triple depth, Triple heading, Pair attitude, Pair surge, Pair sway,
-                       Triple i_limit, Pair i_zone, std::optional<double> heading_rate) {
+      .def(py::init([](Triple depth, Triple heading, Pair attitude, double attitude_ki, Pair surge, Pair sway,
+                       Quad i_limit, Triple i_zone, std::optional<double> heading_rate) {
              auv::Gains g;
              g.depth = {depth[0], depth[1], depth[2]};
              g.heading = {heading[0], heading[1], heading[2]};
              g.attitude = {attitude[0], attitude[1]};
+             g.attitude_ki = attitude_ki;
              g.surge = {surge[0], surge[1]};
              g.sway = {sway[0], sway[1]};
              g.i_limit.depth = i_limit[0];
              g.i_limit.heading = i_limit[1];
-             g.i_limit.speed = i_limit[2];
+             g.i_limit.attitude = i_limit[2];
+             g.i_limit.speed = i_limit[3];
              g.i_zone.depth = i_zone[0];
              g.i_zone.heading = i_zone[1];
+             g.i_zone.attitude = i_zone[2];
              g.heading_rate = heading_rate;
              return auv::VehicleController(g);
            }),
-           py::arg("depth"), py::arg("heading"), py::arg("attitude"), py::arg("surge"),
+           py::arg("depth"), py::arg("heading"), py::arg("attitude"), py::arg("attitude_ki"), py::arg("surge"),
            py::arg("sway"), py::arg("i_limit"), py::arg("i_zone"), py::arg("heading_rate"))
       .def("reset", &auv::VehicleController::reset)
       .def(

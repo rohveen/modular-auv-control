@@ -18,6 +18,7 @@ VehicleController::VehicleController(const Gains& gains) : g_(gains) {
 
 void VehicleController::reset() {
   i_depth_ = i_head_ = i_surge_ = i_sway_ = 0.0;
+  i_roll_ = i_pitch_ = 0.0;
   if (heading_filter_) heading_filter_->reset();
 }
 
@@ -43,9 +44,16 @@ Vec6 VehicleController::update(const Measurement& meas, const Reference& ref, do
   }
   const double n = g_.heading.kp * e_psi + i_head_ - g_.heading.kd * psi_dot;
 
-  // roll / pitch leveling (PD)
-  const double k = -g_.attitude.kp * phi - g_.attitude.kd * meas.nu(3);
-  const double m = -g_.attitude.kp * theta - g_.attitude.kd * meas.nu(4);
+  // roll / pitch leveling (PID; with attitude_ki = 0 this is the PD loop). Conditional integration,
+  // like depth and heading: no windup while the vehicle is far from level, and a clamp.
+  if (std::abs(phi) < g_.i_zone.attitude) {
+    i_roll_ = clamp(i_roll_ - g_.attitude_ki * phi * dt, lim.attitude);
+  }
+  if (std::abs(theta) < g_.i_zone.attitude) {
+    i_pitch_ = clamp(i_pitch_ - g_.attitude_ki * theta * dt, lim.attitude);
+  }
+  const double k = -g_.attitude.kp * phi + i_roll_ - g_.attitude.kd * meas.nu(3);
+  const double m = -g_.attitude.kp * theta + i_pitch_ - g_.attitude.kd * meas.nu(4);
 
   // body-frame speed loops (PI)
   const double e_u = ref.surge - meas.nu(0);

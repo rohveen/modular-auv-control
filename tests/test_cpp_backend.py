@@ -35,7 +35,8 @@ def test_allocator_matches_including_saturation():
 
 
 @needs_cpp
-@pytest.mark.parametrize("gains", [Gains(), Gains(heading_rate=None), Gains(depth=(80.0, 5.0, 60.0), heading_rate=np.radians(30))])
+@pytest.mark.parametrize("gains", [Gains(), Gains(heading_rate=None), Gains(depth=(80.0, 5.0, 60.0), heading_rate=np.radians(30)),
+                                   Gains(attitude_ki=6.0)])
 def test_controller_follows_the_python_controller_step_by_step(gains):
     rng = np.random.default_rng(1)
     py, cpp = make_controller("python", gains), make_controller("cpp", gains)
@@ -108,3 +109,13 @@ def test_a_mission_with_dive_legs_is_the_same_closed_loop():
     assert len(py["t"]) == len(cpp["t"]) and py["t"][-1] < 199.0
     assert np.all(np.isfinite(cpp["eta"]))
     assert np.allclose(py["eta"], cpp["eta"], rtol=0, atol=1e-9)
+
+
+@needs_cpp
+def test_mission_with_the_attitude_integral_is_the_same_closed_loop():
+    g = Gains(attitude=(8.0, 2.1), attitude_ki=6.0)
+    lp, _, _, sp = run_mission(CURRENT, GUST, seed=4, gains=g)
+    lc, _, _, sc = run_mission(CURRENT, GUST, seed=4, gains=g, backend="cpp")
+    assert len(lp["t"]) == len(lc["t"])
+    assert np.abs(lp["eta"] - lc["eta"]).max() < 1e-9
+    assert np.abs(lp["u_cmd"] - lc["u_cmd"]).max() < 1e-9

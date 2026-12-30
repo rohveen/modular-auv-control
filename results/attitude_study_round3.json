@@ -1,0 +1,218 @@
+{
+ "default (4, 1.5)": {
+  "attitude": null,
+  "nominal": {
+   "cross_track_rmse_m": 0.19222937622280303,
+   "tilt_deg": 10.84847431865486,
+   "heading_overshoot_pct": 5.311974564055825,
+   "heading_settling_s": 7.8819999999999,
+   "peak_thruster_N": 30.773596945639234,
+   "depth_overshoot_pct": 0.40477458955977763
+  },
+  "worst_cases": {
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 47.14439578219703,
+    "cross_track_max_m": 0.41317697901181694
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 45.738264703590495,
+    "cross_track_max_m": 0.3740418199655652
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 29.12170365245073,
+    "cross_track_max_m": 0.6609886088215067
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 30.03980031562341,
+    "cross_track_max_m": 0.5496595220442877
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 24.749060331976118,
+    "cross_track_max_m": 0.5278442484661905
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 20.002281398987755,
+    "cross_track_max_m": 0.5669250759530632
+   }
+  },
+  "mc": {
+   "tilt_max": 45.75384080938208,
+   "tilt_mean": 26.490314396662722,
+   "n_tilt_over_15": 87,
+   "n_other_fail": 0,
+   "cross_track_max_worst": 0.7528909597809275
+  },
+  "ringing": {
+   "late_amp_deg": 6.47470127606495e-05,
+   "late_amp_double_lag_deg": 0.13414985495784434,
+   "mean_du_noisy": 0.2569794885356673
+  },
+  "clears_bar": false,
+  "clears_bar_with_ringing": false
+ },
+ "PID kp 8 ki 6": {
+  "attitude": [
+   8.0,
+   2.095,
+   6.0
+  ],
+  "nominal": {
+   "cross_track_rmse_m": 0.19225386547722048,
+   "tilt_deg": 4.658797377440633,
+   "heading_overshoot_pct": 5.110595821020469,
+   "heading_settling_s": 7.893999999999899,
+   "peak_thruster_N": 30.809013346378332,
+   "depth_overshoot_pct": 0.39541578435637437
+  },
+  "worst_cases": {
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 19.461790324341163,
+    "cross_track_max_m": 0.4586928961805633
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 19.308037662914312,
+    "cross_track_max_m": 0.45744217720502595
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 19.25113529751872,
+    "cross_track_max_m": 0.45169124229914814
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 19.267802647214367,
+    "cross_track_max_m": 0.4670828288888879
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 5.2011052199872685,
+    "cross_track_max_m": 0.5285422740705021
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 5.014259033766037,
+    "cross_track_max_m": 0.5736284391697375
+   }
+  },
+  "mc": {
+   "tilt_max": 14.361953133711406,
+   "tilt_mean": 10.149454275988141,
+   "n_tilt_over_15": 0,
+   "n_other_fail": 0,
+   "cross_track_max_worst": 0.5736726913737824
+  },
+  "ringing": {
+   "late_amp_deg": 0.007171711354342917,
+   "late_amp_double_lag_deg": 1.0844368765709922,
+   "mean_du_noisy": 0.26093972342415955
+  },
+  "clears_bar": false,
+  "clears_bar_with_ringing": false
+ },
+ "PID kp 12 ki 4": {
+  "attitude": [
+   12.0,
+   2.566,
+   4.0
+  ],
+  "nominal": {
+   "cross_track_rmse_m": 0.1925060722810323,
+   "tilt_deg": 4.009951212463998,
+   "heading_overshoot_pct": 5.142855240257667,
+   "heading_settling_s": 7.899999999999897,
+   "peak_thruster_N": 30.856658368368148,
+   "depth_overshoot_pct": 0.3956542011830022
+  },
+  "worst_cases": {
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 16.134102613587828,
+    "cross_track_max_m": 0.4573705417845263
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 16.013397176598357,
+    "cross_track_max_m": 0.4627952576785749
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 15.982692585257936,
+    "cross_track_max_m": 0.44623103333917824
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 16.00300995135406,
+    "cross_track_max_m": 0.4715181356144299
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 4.530490264591695,
+    "cross_track_max_m": 0.5283442225514638
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 4.336977656779297,
+    "cross_track_max_m": 0.5733074277990544
+   }
+  },
+  "mc": {
+   "tilt_max": 13.249491630842188,
+   "tilt_mean": 8.520735945688665,
+   "n_tilt_over_15": 0,
+   "n_other_fail": 0,
+   "cross_track_max_worst": 0.5789029550394149
+  },
+  "ringing": {
+   "late_amp_deg": 0.06989284637376841,
+   "late_amp_double_lag_deg": 1.9078933679911818,
+   "mean_du_noisy": 0.26786593403554987
+  },
+  "clears_bar": false,
+  "clears_bar_with_ringing": false
+ },
+ "PID kp 12 ki 8": {
+  "attitude": [
+   12.0,
+   2.566,
+   8.0
+  ],
+  "nominal": {
+   "cross_track_rmse_m": 0.19234245075787273,
+   "tilt_deg": 3.983664557995862,
+   "heading_overshoot_pct": 5.104157215395704,
+   "heading_settling_s": 7.899999999999897,
+   "peak_thruster_N": 30.857379545472448,
+   "depth_overshoot_pct": 0.3961137173665774
+  },
+  "worst_cases": {
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 15.958301540254206,
+    "cross_track_max_m": 0.45870378778669724
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 15.837090369949532,
+    "cross_track_max_m": 0.45763690692563996
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 15.805150849904646,
+    "cross_track_max_m": 0.4537085522639538
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 15.828092205031638,
+    "cross_track_max_m": 0.4645777137332324
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 4.505412010462683,
+    "cross_track_max_m": 0.5285842866896566
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 4.30834812105011,
+    "cross_track_max_m": 0.5736457887102752
+   }
+  },
+  "mc": {
+   "tilt_max": 11.817715308475023,
+   "tilt_mean": 8.302543925269301,
+   "n_tilt_over_15": 0,
+   "n_other_fail": 0,
+   "cross_track_max_worst": 0.5596675912811824
+  },
+  "ringing": {
+   "late_amp_deg": 0.03083769630607659,
+   "late_amp_double_lag_deg": 2.074722805079523,
+   "mean_du_noisy": 0.26793323240154654
+  },
+  "clears_bar": false,
+  "clears_bar_with_ringing": false
+ }
+}
