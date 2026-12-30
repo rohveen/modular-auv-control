@@ -70,7 +70,7 @@ Each thruster has a limit (`max_thrust`, 40 N here). If the controller demands m
 
 ## Simplifications in this model
 
-- Thrust is assumed linear and equally strong forward and backward. Real thrusters are weaker in reverse.
+- By default thrust is assumed linear and equally strong forward and backward. Real thrusters are weaker in reverse and have a dead band; both can now be switched on in the simulated vehicle only (`docs/thruster_model.md`).
 - Thrusters sit in one plane through the centre of gravity, so a vertical offset adds no moment.
 - Thruster-to-thruster water interference is ignored.
-- Motor lag is modelled as a simple first-order delay (0.15 s).
+- Motor lag is modelled as a simple first-order delay (0.15 s). This value is an assumption, not a datasheet figure.

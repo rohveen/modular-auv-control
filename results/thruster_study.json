@@ -1,0 +1,134 @@
+{
+ "ideal | lag 0.1": {
+  "finished_all": true,
+  "cte_max_m": 0.4723949745829392,
+  "cte_rmse_m": 0.19185858605907963,
+  "tilt_deg": 11.011732101338053,
+  "depth_err_m": 0.0025781060700638533,
+  "ptp_deg": 0.19586358590890324,
+  "heading_overshoot_pct": 5.451832198866249,
+  "peak_cmd_N": 30.89130987479149,
+  "passes": true
+ },
+ "ideal | lag 0.15": {
+  "finished_all": true,
+  "cte_max_m": 0.4722234100997502,
+  "cte_rmse_m": 0.19222937622280303,
+  "tilt_deg": 11.120433363836954,
+  "depth_err_m": 0.00261959597221567,
+  "ptp_deg": 0.21936086196800403,
+  "heading_overshoot_pct": 5.311974564055825,
+  "peak_cmd_N": 30.925615991484637,
+  "passes": true
+ },
+ "ideal | lag 0.3": {
+  "finished_all": true,
+  "cte_max_m": 0.46662831832669394,
+  "cte_rmse_m": 0.19207979259728927,
+  "tilt_deg": 11.429586595801693,
+  "depth_err_m": 0.0027446297399673493,
+  "ptp_deg": 0.3241555784659196,
+  "heading_overshoot_pct": 5.001940912098912,
+  "peak_cmd_N": 31.03475371053697,
+  "passes": true
+ },
+ "dead zone 2.5 N | lag 0.1": {
+  "finished_all": true,
+  "cte_max_m": 0.4298968760487556,
+  "cte_rmse_m": 0.1602005939966185,
+  "tilt_deg": 28.693810375403423,
+  "depth_err_m": 0.0032939930937048363,
+  "ptp_deg": 0.19891862134865004,
+  "heading_overshoot_pct": 5.335483053914909,
+  "peak_cmd_N": 32.414998648222834,
+  "passes": false
+ },
+ "dead zone 2.5 N | lag 0.15": {
+  "finished_all": true,
+  "cte_max_m": 0.42751770753201424,
+  "cte_rmse_m": 0.1584885224911506,
+  "tilt_deg": 28.64130870990276,
+  "depth_err_m": 0.0033233789824931195,
+  "ptp_deg": 0.2241769981303638,
+  "heading_overshoot_pct": 5.275902447077893,
+  "peak_cmd_N": 32.414998648222834,
+  "passes": false
+ },
+ "dead zone 2.5 N | lag 0.3": {
+  "finished_all": true,
+  "cte_max_m": 0.4210116809147024,
+  "cte_rmse_m": 0.15690813716221322,
+  "tilt_deg": 28.841475710181367,
+  "depth_err_m": 0.003408765225566544,
+  "ptp_deg": 0.34891677385499414,
+  "heading_overshoot_pct": 5.041291006351974,
+  "peak_cmd_N": 32.420577628587836,
+  "passes": false
+ },
+ "T200-like 16 V | lag 0.1": {
+  "finished_all": true,
+  "cte_max_m": 0.4283624375852222,
+  "cte_rmse_m": 0.15899729139367957,
+  "tilt_deg": 28.893437777596205,
+  "depth_err_m": 0.003329153736627866,
+  "ptp_deg": 0.2001234464063079,
+  "heading_overshoot_pct": 5.194280113740875,
+  "peak_cmd_N": 32.414998648222834,
+  "passes": false
+ },
+ "T200-like 16 V | lag 0.15": {
+  "finished_all": true,
+  "cte_max_m": 0.4258865819878883,
+  "cte_rmse_m": 0.1572543651486433,
+  "tilt_deg": 28.851446095126743,
+  "depth_err_m": 0.0033489648957982896,
+  "ptp_deg": 0.2210657921334934,
+  "heading_overshoot_pct": 5.13705824296672,
+  "peak_cmd_N": 32.414998648222834,
+  "passes": false
+ },
+ "T200-like 16 V | lag 0.3": {
+  "finished_all": true,
+  "cte_max_m": 0.4210055792843468,
+  "cte_rmse_m": 0.15594387570502952,
+  "tilt_deg": 28.923884967391142,
+  "depth_err_m": 0.0034135555580703763,
+  "ptp_deg": 0.32868782174522393,
+  "heading_overshoot_pct": 4.884867748228003,
+  "peak_cmd_N": 32.420357464540466,
+  "passes": false
+ },
+ "T200-like 12 V | lag 0.1": {
+  "finished_all": true,
+  "cte_max_m": 0.4283624375852222,
+  "cte_rmse_m": 0.15899729139367957,
+  "tilt_deg": 28.893437777596205,
+  "depth_err_m": 0.003329153736627866,
+  "ptp_deg": 0.2001234464063079,
+  "heading_overshoot_pct": 5.194280113740875,
+  "peak_cmd_N": 32.414998648222834,
+  "passes": false
+ },
+ "T200-like 12 V | lag 0.15": {
+  "finished_all": true,
+  "cte_max_m": 0.4258865819878883,
+  "cte_rmse_m": 0.1572543651486433,
+  "tilt_deg": 28.851446095126743,
+  "depth_err_m": 0.0033489648957982896,
+  "ptp_deg": 0.2210657921334934,
+  "heading_overshoot_pct": 5.13705824296672,
+  "peak_cmd_N": 32.414998648222834,
+  "passes": false
+ },
+ "T200-like 12 V | lag 0.3": {
+  "finished_all": true,
+  "cte_max_m": 0.4210055792843468,
+  "cte_rmse_m": 0.15594387570502952,
+  "tilt_deg": 28.923884967391142,
+  "depth_err_m": 0.0034135555580703763,
+  "ptp_deg": 0.32868782174522393,
+  "heading_overshoot_pct": 4.884867748228003,
+  "peak_cmd_N": 32.420357464540466,
+  "passes": false
+ }
+}

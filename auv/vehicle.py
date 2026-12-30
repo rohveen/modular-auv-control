@@ -115,7 +115,7 @@ class SimulatedVehicle(VehicleInterface):
 
     # ---- interface ---------------------------------------------------------
     def send_thrust(self, thrust_cmd):
-        self.cmd = np.clip(thrust_cmd, -self.thr.max_thrust, self.thr.max_thrust)
+        self.cmd = self.thr.plant_thrust(thrust_cmd)
 
     def read_state(self):
         z = self.x[:12].copy()
