@@ -55,14 +55,33 @@ lag effect seen is a rise in late roll/pitch peak-to-peak from 0.20 to 0.32 deg 
   claim a reason.
 - **Lag 0.10 to 0.30 s changes little in these runs**, because the default loop is soft (the earlier attitude study showed lag matters for stiff loops).
 
-## Exploratory, not a result yet
+## Does the roll/pitch integral handle the dead zone? (`experiments/deadzone_attitude_study.py`)
 
-With a 1.0 N dead zone and 3 seeds of the mission, peak tilt was 22.6 to 22.9 deg for the default loop,
-10.3 to 10.5 deg for PID kp 4 / ki 6 and 7.0 deg for PID kp 8 / ki 6. So the integral term, rejected as a fix for the Munk
-tilt alone, does help once there is a dead zone. This was not pre-registered, used one dead-zone size and 3 seeds,
-and says nothing yet about ringing. It is the reason to run the next study, not a reason to change defaults.
+The exploratory runs above were followed by a pre-registered study (bar in the script's docstring, written before the first
+run): 4 candidates (kp / kd / ki) x dead zones 0, 0.5, 1.0, 2.5 N x 10 seeds, thruster lag 0.15 s. A candidate is clean at a
+dead zone if peak tilt is at most 15 deg, nothing else regresses, there is no limit cycle (late roll/pitch peak-to-peak at most
+1 deg), and a pitch release from 10 deg settles (late |pitch| at most 0.5 deg at lag 0.15 s and 1.0 deg at 0.30 s). It is
+acceptable only if clean at all four dead zones.
+
+| Candidate | Peak tilt at dead zone 0 / 0.5 / 1.0 / 2.5 N | Late release at 0.30 s lag | Clean at 0 / 0.5 / 1.0 / 2.5 N |
+|---|---|---|---|
+| default PD 4 / 1.5 | 11.1 / 17.3 / 23.1 / 28.6 deg | 0.12 to 0.14 deg | yes / no / no / no |
+| PID 4 / 1.5, ki 6 | 5.8 / 6.4 / 10.9 / 20.0 deg | 0.24 to 0.29 deg | yes / yes / yes / **no (tilt 20 deg)** |
+| PID 8 / 2.1, ki 6 | 4.8 / 4.3 / 7.4 / 14.5 deg | 1.00 to 1.07 deg | no / no / no / yes |
+| PID 8 / 2.1, ki 12 | 4.7 / 4.3 / 6.1 / 12.3 deg | 1.46 to 1.52 deg | no / no / no / no |
+
+**Result: no candidate is acceptable by the bar.** The failures differ, and that matters for what to do next:
+- PID 4 / 1.5 with ki 6 is clean up to a 1 N dead zone (tilt 10.9 deg) and fails only at 2.5 N (20 deg).
+- PID 8 / 2.1 with ki 6 keeps tilt under 15 deg at every dead zone. It fails only the doubled-lag release (1.04 to 1.07 deg against the 1.0 deg
+  limit; at 2.5 N it just passes), the same ringing it shows with no dead zone at all. That is a lag-robustness failure, not a dead-zone one.
+- A faster integral (ki 12) rings more at doubled lag. Late roll/pitch peak-to-peak in the step run also rises with ki (0.22 to 0.49 deg), still below the 1 deg limit.
+- Depth and heading are unaffected: cross-track maximum 0.43 to 0.47 m, depth error 0.003 m, heading overshoot 4.9 to 5.5 %.
+- The default PD does not pass at any non-zero dead zone, as before.
+
+Limits: the release test starts at rest, where the vehicle's own restoring moment levels it even when the PD is blind, so it measures ringing, not
+dead-zone blindness (the PD shows 0.00 deg late amplitude at every dead zone); the tilt criterion carries that. Ten seeds, one lag for the
+mission, the 2.5 N case is a pessimistic dead zone for ESCs without one, and the 15 deg and ringing limits are my choices. The defaults are unchanged.
 
 ## Next
 
-A pre-registered study of PD against PID at several dead-zone sizes, with the ringing check. The alternative (or addition) is
-compensating the dead zone in the allocator, which would touch the C++ allocator and its parity tests; I would ask before doing that.
+By the pre-registered rule the integral alone is not enough at 2.5 N. Whether to go to dead-zone compensation in the allocator (which would touch the C++ allocator and its parity tests) is the open decision; it is not done.
