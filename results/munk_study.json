@@ -1,0 +1,340 @@
+{
+ "A default PD": {
+  "nominal": {
+   "tilt_deg": 10.84847431865486,
+   "cross_track_rmse_m": 0.19222937622280303,
+   "heading_overshoot_pct": 5.311974564055825,
+   "peak_thruster_N": 30.773596945639234,
+   "mean_du": 0.23424281152627455
+  },
+  "cases": {
+   "{\"added_heave\": 30}": {
+    "tilt_deg": 34.21592761748048,
+    "tilt_max_deg": 34.414222045054615,
+    "cross_track_max_m": 0.4556799088534923
+   },
+   "{\"added_heave\": -30}": {
+    "tilt_deg": 4.503323988060349,
+    "tilt_max_deg": 4.6261778743277295,
+    "cross_track_max_m": 0.45920225499805783
+   },
+   "{\"added_surge\": 30}": {
+    "tilt_deg": 6.528968428296247,
+    "tilt_max_deg": 6.633193016824061,
+    "cross_track_max_m": 0.41478484611755206
+   },
+   "{\"added_surge\": -30}": {
+    "tilt_deg": 18.14912660383671,
+    "tilt_max_deg": 18.429582824112355,
+    "cross_track_max_m": 0.5065398704417017
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 24.749060331976118,
+    "tilt_max_deg": 25.062842410499318,
+    "cross_track_max_m": 0.5278442484661905
+   },
+   "{\"added_mass\": -30}": {
+    "tilt_deg": 4.937606231345985,
+    "tilt_max_deg": 5.036135085308286,
+    "cross_track_max_m": 0.3934173422573694
+   },
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 47.14439578219703,
+    "tilt_max_deg": 47.21420198320942,
+    "cross_track_max_m": 0.41317697901181694
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 45.738264703590495,
+    "tilt_max_deg": 45.878970229536144,
+    "cross_track_max_m": 0.3740418199655652
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 29.12170365245073,
+    "tilt_max_deg": 29.174784698913687,
+    "cross_track_max_m": 0.6609886088215067
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 30.03980031562341,
+    "tilt_max_deg": 30.09060190810489,
+    "cross_track_max_m": 0.5496595220442877
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 20.002281398987755,
+    "tilt_max_deg": 20.241549736543888,
+    "cross_track_max_m": 0.5669250759530632
+   }
+  },
+  "dead_zone": {
+   "0.5": {
+    "tilt_max_deg": 17.30465833134117
+   },
+   "1": {
+    "tilt_max_deg": 23.136133815525564
+   }
+  },
+  "mc": {
+   "n_tilt_over_15": 87,
+   "tilt_max": 45.75384080938208,
+   "tilt_mean": 26.490314396662722,
+   "n_other_fail": 0
+  }
+ },
+ "B PD + feedforward": {
+  "nominal": {
+   "tilt_deg": 11.029993613746285,
+   "cross_track_rmse_m": 0.19260675343984718,
+   "heading_overshoot_pct": 5.401110556718967,
+   "peak_thruster_N": 30.769933215305578,
+   "mean_du": 0.2372300494347801
+  },
+  "cases": {
+   "{\"added_heave\": 30}": {
+    "tilt_deg": 10.57824379767942,
+    "tilt_max_deg": 10.802221666751434,
+    "cross_track_max_m": 0.4594306560942563
+   },
+   "{\"added_heave\": -30}": {
+    "tilt_deg": 11.511932596419957,
+    "tilt_max_deg": 11.733615525175413,
+    "cross_track_max_m": 0.46396163340732244
+   },
+   "{\"added_surge\": 30}": {
+    "tilt_deg": 10.999859659963239,
+    "tilt_max_deg": 11.179397404633894,
+    "cross_track_max_m": 0.4140084102649359
+   },
+   "{\"added_surge\": -30}": {
+    "tilt_deg": 11.159331014708268,
+    "tilt_max_deg": 11.365149470775313,
+    "cross_track_max_m": 0.5033203355182169
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 10.777142005844691,
+    "tilt_max_deg": 10.987323145511409,
+    "cross_track_max_m": 0.525231303257627
+   },
+   "{\"added_mass\": -30}": {
+    "tilt_deg": 11.212367339334659,
+    "tilt_max_deg": 11.406489047192174,
+    "cross_track_max_m": 0.39131124554887664
+   },
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 36.57800022564656,
+    "tilt_max_deg": 36.653147271512495,
+    "cross_track_max_m": 0.38840501301783287
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 35.552599063922585,
+    "tilt_max_deg": 35.76726955701989,
+    "cross_track_max_m": 0.40570642064813284
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 31.089938326532796,
+    "tilt_max_deg": 31.146863592442045,
+    "cross_track_max_m": 0.644846538372293
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 28.901359003679453,
+    "tilt_max_deg": 28.948487675190115,
+    "cross_track_max_m": 0.45860325675257146
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 8.516615398674082,
+    "tilt_max_deg": 8.702068596538474,
+    "cross_track_max_m": 0.5720437897459545
+   }
+  },
+  "dead_zone": {
+   "0.5": {
+    "tilt_max_deg": 10.876419457077535
+   },
+   "1": {
+    "tilt_max_deg": 10.542677573753393
+   }
+  },
+  "mc": {
+   "n_tilt_over_15": 79,
+   "tilt_max": 29.0508723356472,
+   "tilt_mean": 19.78947829250252,
+   "n_other_fail": 0
+  },
+  "criteria": {
+   "1 nominal tilt <= 5": false,
+   "2 model error": false,
+   "3 other worst cases": false,
+   "4 Monte Carlo": true,
+   "5 no regression": true,
+   "6 dead zone 0.5 and 1.0 <= 15": true
+  },
+  "passes": false
+ },
+ "C PID 4/1.5 ki 6": {
+  "nominal": {
+   "tilt_deg": 5.6793092492369635,
+   "cross_track_rmse_m": 0.1922606898598504,
+   "heading_overshoot_pct": 5.059805392425005,
+   "peak_thruster_N": 30.782166919145237,
+   "mean_du": 0.23398171303757737
+  },
+  "cases": {
+   "{\"added_heave\": 30}": {
+    "tilt_deg": 6.241442998341702,
+    "tilt_max_deg": 6.357762681009979,
+    "cross_track_max_m": 0.4600779833602088
+   },
+   "{\"added_heave\": -30}": {
+    "tilt_deg": 4.40166801438248,
+    "tilt_max_deg": 4.522668754309203,
+    "cross_track_max_m": 0.4569055088597104
+   },
+   "{\"added_surge\": 30}": {
+    "tilt_deg": 5.276059528962333,
+    "tilt_max_deg": 5.389296566832731,
+    "cross_track_max_m": 0.4158690055295772
+   },
+   "{\"added_surge\": -30}": {
+    "tilt_deg": 5.85691204506271,
+    "tilt_max_deg": 5.974819543221465,
+    "cross_track_max_m": 0.506073305928281
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 6.240022478535485,
+    "tilt_max_deg": 6.353418241549946,
+    "cross_track_max_m": 0.5285524470821491
+   },
+   "{\"added_mass\": -30}": {
+    "tilt_deg": 4.843456382007613,
+    "tilt_max_deg": 4.96292526258746,
+    "cross_track_max_m": 0.39878522930337257
+   },
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 45.232758665555565,
+    "tilt_max_deg": 45.35572791023443,
+    "cross_track_max_m": 0.47444321680453055
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 41.67029005228325,
+    "tilt_max_deg": 41.99443278048942,
+    "cross_track_max_m": 0.46269859668111446
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 26.330792931087455,
+    "tilt_max_deg": 26.38978342733647,
+    "cross_track_max_m": 0.5359121865294654
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 26.356670077614336,
+    "tilt_max_deg": 26.416541679660334,
+    "cross_track_max_m": 0.3855743654462632
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 6.0546677845696415,
+    "tilt_max_deg": 6.16152424600378,
+    "cross_track_max_m": 0.5739225857273501
+   }
+  },
+  "dead_zone": {
+   "0.5": {
+    "tilt_max_deg": 6.396188710509567
+   },
+   "1": {
+    "tilt_max_deg": 10.93577478795291
+   }
+  },
+  "mc": {
+   "n_tilt_over_15": 37,
+   "tilt_max": 19.44959907310643,
+   "tilt_mean": 13.476400338116482,
+   "n_other_fail": 0
+  }
+ },
+ "D PID 4/1.5 ki 6 + feedforward": {
+  "nominal": {
+   "tilt_deg": 9.04830724832355,
+   "cross_track_rmse_m": 0.19293008888522883,
+   "heading_overshoot_pct": 5.023090191807526,
+   "peak_thruster_N": 30.78081244673882,
+   "mean_du": 0.2372366056465487
+  },
+  "cases": {
+   "{\"added_heave\": 30}": {
+    "tilt_deg": 8.957266614179568,
+    "tilt_max_deg": 9.150844101166307,
+    "cross_track_max_m": 0.46000740481851177
+   },
+   "{\"added_heave\": -30}": {
+    "tilt_deg": 9.72181788799148,
+    "tilt_max_deg": 9.956315529490565,
+    "cross_track_max_m": 0.459175415274588
+   },
+   "{\"added_surge\": 30}": {
+    "tilt_deg": 9.207586893111543,
+    "tilt_max_deg": 9.392655665065853,
+    "cross_track_max_m": 0.41561530069511454
+   },
+   "{\"added_surge\": -30}": {
+    "tilt_deg": 9.170786741591154,
+    "tilt_max_deg": 9.347614718302157,
+    "cross_track_max_m": 0.5071895267283439
+   },
+   "{\"added_mass\": 30}": {
+    "tilt_deg": 8.702110420002434,
+    "tilt_max_deg": 8.882557437878997,
+    "cross_track_max_m": 0.523977939533608
+   },
+   "{\"added_mass\": -30}": {
+    "tilt_deg": 9.456913564261253,
+    "tilt_max_deg": 9.658474165429169,
+    "cross_track_max_m": 0.39853796317880424
+   },
+   "{\"cb_offset_x\": 3}": {
+    "tilt_deg": 26.758898989856952,
+    "tilt_max_deg": 26.805704065613384,
+    "cross_track_max_m": 0.4572254753187261
+   },
+   "{\"cb_offset_x\": -3}": {
+    "tilt_deg": 32.239998806450835,
+    "tilt_max_deg": 32.51108216749015,
+    "cross_track_max_m": 0.46242100298451055
+   },
+   "{\"cb_offset_y\": 3}": {
+    "tilt_deg": 28.090766516459308,
+    "tilt_max_deg": 28.204181066870856,
+    "cross_track_max_m": 0.536179522834875
+   },
+   "{\"cb_offset_y\": -3}": {
+    "tilt_deg": 26.358531563532374,
+    "tilt_max_deg": 26.41895611078225,
+    "cross_track_max_m": 0.38226705063478955
+   },
+   "{\"thrust_gain\": -30}": {
+    "tilt_deg": 7.9919867030017215,
+    "tilt_max_deg": 8.129588149247194,
+    "cross_track_max_m": 0.5736729248548509
+   }
+  },
+  "dead_zone": {
+   "0.5": {
+    "tilt_max_deg": 8.946130600695348
+   },
+   "1": {
+    "tilt_max_deg": 8.652064655068836
+   }
+  },
+  "mc": {
+   "n_tilt_over_15": 36,
+   "tilt_max": 19.19566978052089,
+   "tilt_mean": 13.791189354406743,
+   "n_other_fail": 0
+  },
+  "criteria": {
+   "1 nominal tilt <= 5": false,
+   "2 model error": false,
+   "3 other worst cases": false,
+   "4 Monte Carlo": true,
+   "5 no regression": true,
+   "6 dead zone 0.5 and 1.0 <= 15": true
+  },
+  "passes": false
+ }
+}

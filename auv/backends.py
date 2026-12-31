@@ -55,7 +55,9 @@ class CppController:
             surge=tuple(g.surge), sway=tuple(g.sway),
             i_limit=(lim["depth"], lim["heading"], lim["attitude"], lim["speed"]),
             i_zone=(zone["depth"], zone["heading"], zone["attitude"]),
-            heading_rate=None if g.heading_rate is None else float(g.heading_rate))
+            heading_rate=None if g.heading_rate is None else float(g.heading_rate),
+            munk_added=None if g.munk_added is None else tuple(float(a) for a in g.munk_added),
+            munk_limit=float(g.munk_limit))
 
     def reset(self):
         self._c.reset()

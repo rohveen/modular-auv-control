@@ -151,6 +151,7 @@ if __name__ == "__main__":
     write_controller_cases(out / "controller_cases.csv", nofilter)
     write_controller_cases(out / "controller_cases_filter.csv", Gains())
     write_attitude_sequences(out / "attitude_sequences.csv", Gains(attitude_ki=6.0))
+    write_controller_cases(out / "controller_cases_munk.csv", Gains(munk_added=(5.5, 12.7, 14.57), munk_limit=0.8))
     saturated = write_allocator_cases(out / "allocator_cases.csv")
     print(f"{saturated} of 2000 allocator cases saturate")
     print(f"wrote {out / 'step.csv'} ({len(step_log['t'])} rows) and {out / 'mission.csv'} ({len(mission_log['t'])} rows)")

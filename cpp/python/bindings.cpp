@@ -8,6 +8,8 @@
 #include <pybind11/stl.h>
 
 #include <array>
+#include <cmath>
+#include <stdexcept>
 #include <optional>
 #include <tuple>
 #include <vector>
@@ -46,7 +48,16 @@ PYBIND11_MODULE(_auv_cpp, m) {
   // Gains use the same layout as auv.controller.Gains: tuples in the documented order.
   py::class_<auv::VehicleController>(m, "Controller")
       .def(py::init([](Triple depth, Triple heading, Pair attitude, double attitude_ki, Pair surge, Pair sway,
-                       Quad i_limit, Triple i_zone, std::optional<double> heading_rate) {
+                       Quad i_limit, Triple i_zone, std::optional<double> heading_rate,
+                       std::optional<Triple> munk_added, double munk_limit) {
+             if (!(std::isfinite(munk_limit) && munk_limit >= 0.0)) {
+               throw std::invalid_argument("munk_limit must be finite and not negative");
+             }
+             if (munk_added) {
+               for (double a : *munk_added) {
+                 if (!std::isfinite(a)) throw std::invalid_argument("munk_added must be three finite added masses");
+               }
+             }
              auv::Gains g;
              g.depth = {depth[0], depth[1], depth[2]};
              g.heading = {heading[0], heading[1], heading[2]};
@@ -62,10 +73,13 @@ PYBIND11_MODULE(_auv_cpp, m) {
              g.i_zone.heading = i_zone[1];
              g.i_zone.attitude = i_zone[2];
              g.heading_rate = heading_rate;
+             g.munk_added = munk_added;
+             g.munk_limit = munk_limit;
              return auv::VehicleController(g);
            }),
            py::arg("depth"), py::arg("heading"), py::arg("attitude"), py::arg("attitude_ki"), py::arg("surge"),
-           py::arg("sway"), py::arg("i_limit"), py::arg("i_zone"), py::arg("heading_rate"))
+           py::arg("sway"), py::arg("i_limit"), py::arg("i_zone"), py::arg("heading_rate"), py::arg("munk_added"),
+           py::arg("munk_limit"))
       .def("reset", &auv::VehicleController::reset)
       .def(
           "update",

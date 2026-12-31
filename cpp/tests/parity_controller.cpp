@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <optional>
@@ -126,6 +127,14 @@ TEST(ControllerParity, WaypointMissionWithoutFilter) { expect_replay_matches("mi
 // angle wrapping is used), depth errors on both sides of the integration zone, all four references.
 TEST(ControllerParity, RandomSingleStepsWithoutFilter) { expect_cases_match("controller_cases.csv", filter_off()); }
 TEST(ControllerParity, RandomSingleStepsWithHeadingFilter) { expect_cases_match("controller_cases_filter.csv", auv::Gains()); }
+
+// Munk feedforward with a 0.8 N m cap (the random velocities are large enough to reach the cap often).
+TEST(ControllerParity, RandomSingleStepsWithMunkFeedforward) {
+  auv::Gains g;
+  g.munk_added = std::array<double, 3>{5.5, 12.7, 14.57};
+  g.munk_limit = 0.8;
+  expect_cases_match("controller_cases_munk.csv", g);
+}
 
 // Roll/pitch integral with a large ki: tilts inside and outside the 20 deg zone, clamp reached.
 TEST(ControllerParity, AttitudeIntegralSequences) {

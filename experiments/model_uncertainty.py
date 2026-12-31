@@ -66,6 +66,11 @@ def make_vehicle(values):
         elif name == "drag":
             k = 1.0 + v / 100.0
             p = replace(p, lin_damp=tuple(d * k for d in p.lin_damp), quad_damp=tuple(d * k for d in p.quad_damp))
+        elif name in ("added_surge", "added_heave"):   # one axis of the added mass only (percent)
+            i = 0 if name == "added_surge" else 2
+            a = list(p.added)
+            a[i] *= 1.0 + v / 100.0
+            p = replace(p, added=tuple(a))
         elif name == "thrust_gain":
             gain = gain * (1.0 + v / 100.0)
         elif name == "thrust_gain_each":
@@ -81,15 +86,17 @@ def make_vehicle(values):
     return p, gain
 
 
-def evaluate(values, seed, attitude=None):
+def evaluate(values, seed, attitude=None, gains=None, thrusters=None):
     """One perturbed vehicle, one noise seed: the step and the mission. Returns metrics and pass.
 
-    attitude: optional (kp, kd) or (kp, kd, ki) for the roll/pitch loop; None keeps the default gains."""
+    attitude: optional (kp, kd) or (kp, kd, ki) for the roll/pitch loop; None keeps the default gains.
+    gains: a full Gains object instead (overrides attitude); thrusters: a ThrusterConfig for the simulated vehicle only."""
     params, gain = make_vehicle(values)
-    gains = None if attitude is None else Gains(attitude=tuple(attitude[:2]),
-                                                attitude_ki=attitude[2] if len(attitude) > 2 else 0.0)
-    slog, sm = run_step(seed=seed, params=params, thrust_gain=gain, gains=gains)
-    mlog, _, cte, ms = run_mission(CURRENT, GUST, seed=seed, params=params, thrust_gain=gain, gains=gains)
+    if gains is None and attitude is not None:
+        gains = Gains(attitude=tuple(attitude[:2]), attitude_ki=attitude[2] if len(attitude) > 2 else 0.0)
+    slog, sm = run_step(seed=seed, params=params, thrust_gain=gain, gains=gains, thrusters=thrusters)
+    mlog, _, cte, ms = run_mission(CURRENT, GUST, seed=seed, params=params, thrust_gain=gain, gains=gains,
+                                   thrusters=thrusters)
     depth = sm["depth_step_0.5m_to_2.5m"]
     m = {
         "cross_track_rmse_m": ms["cross_track_rmse_m"],
@@ -102,6 +109,7 @@ def evaluate(values, seed, attitude=None):
         "heading_settling_s": sm["heading_step_0_to_60deg"]["settling_time_s"],   # not in METRICS: used by attitude_study.py
         "peak_thruster_N": max(sm["peak_thruster_cmd_N"], float(np.max(np.abs(mlog["u_cmd"])))),
         "mission_time_s": ms["mission_time_s"],
+        "mean_du": float(np.mean(np.abs(np.diff(mlog["u_cmd"], axis=0)))),   # thruster activity; not in METRICS
     }
     m["completed"] = bool(m["mission_time_s"] < 249.0)
     m["pass"] = bool(m["completed"] and all(m[k] < v for k, v in LIMITS.items()))

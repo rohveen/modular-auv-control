@@ -4,6 +4,7 @@
 // nothing about the simulator or the thrusters.
 #pragma once
 
+#include <array>
 #include <optional>
 
 #include "auv/heading_filter.hpp"
@@ -32,6 +33,8 @@ struct Gains {
   Pid depth{60.0, 8.0, 70.0};     // kp [N/m], ki [N/(m s)], kd [N s/m]
   Pid heading{4.0, 0.8, 3.0};     // kp [N m/rad], ki [N m/(rad s)], kd [N m s/rad]
   Pd attitude{4.0, 1.5};          // roll and pitch leveling: kp [N m/rad], kd [N m s/rad]
+  std::optional<std::array<double, 3>> munk_added;  // assumed added mass (surge, sway, heave) [kg]; none = off
+  double munk_limit = 1.5;        // [N m] cap on each Munk feedforward torque
   double attitude_ki = 0.0;       // roll and pitch integral gain [N m/(rad s)]; 0 makes the loop a PD
   Pi surge{40.0, 10.0};           // body-frame surge speed: kp [N s/m], ki [N/m]
   Pi sway{40.0, 10.0};            // body-frame sway speed:  kp [N s/m], ki [N/m]

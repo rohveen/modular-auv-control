@@ -121,6 +121,36 @@ TEST(Controller, ResetClearsTheAttitudeIntegrators) {
   EXPECT_EQ(tau.norm(), 0.0);
 }
 
+namespace {
+Measurement moving(double u, double v, double w) {
+  Measurement m = level_at_rest(2.0);
+  m.nu << u, v, w, 0, 0, 0;
+  return m;
+}
+}  // namespace
+
+TEST(Controller, MunkFeedforwardIsOffByDefaultAndFollowsTheFormulaWhenOn) {
+  const Reference ref{2.0, 0.0, 0.5, 0.1};
+  const Vec6 off = VehicleController().update(moving(0.5, 0.1, 0.15), ref, 0.02);
+  EXPECT_EQ(off(3), 0.0);
+  EXPECT_EQ(off(4), 0.0);
+  Gains g;
+  g.munk_added = std::array<double, 3>{5.5, 12.7, 14.57};
+  const Vec6 on = VehicleController(g).update(moving(0.5, 0.1, 0.15), ref, 0.02);
+  EXPECT_NEAR(on(3), 0.1 * 0.15 * (14.57 - 12.7), 1e-12);
+  EXPECT_NEAR(on(4), 0.5 * 0.15 * (5.5 - 14.57), 1e-12);
+  EXPECT_EQ(on(0), off(0));
+  EXPECT_EQ(on(5), off(5));
+}
+
+TEST(Controller, MunkFeedforwardIsClamped) {
+  Gains g;
+  g.munk_added = std::array<double, 3>{5.5, 12.7, 14.57};
+  g.munk_limit = 0.3;
+  const Vec6 tau = VehicleController(g).update(moving(1.0, 0.0, 1.0), Reference{2.0, 0.0, 1.0, 0.0}, 0.02);
+  EXPECT_EQ(tau(4), -0.3);
+}
+
 TEST(Controller, TheDefaultGainsEnableThe50DegPerSecondHeadingFilter) {
   VehicleController c;
   // 90 deg turn requested from a standing start: the filtered reference moves only 0.5 deg in

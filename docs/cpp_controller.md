@@ -32,6 +32,13 @@ nothing winds up outside the zone, `reset()` clears it) and by `ControllerParity
 exercised. Mutation checks: scaling the clamp by 0.99 and doubling the zone each make the parity
 test fail (the second also fails the unit test).
 
+## The Munk feedforward
+
+`Gains::munk_added` (empty by default) and `munk_limit` add `clamp(v*w*(Za-Ya))` to the roll command and `clamp(u*w*(Xa-Za))` to the
+pitch command, mirroring Python line by line (same operation order, so the results agree to rounding). The pybind11 constructor
+takes `munk_added` (3-tuple or `None`) and `munk_limit`; bad values raise `ValueError`. See `docs/munk_feedforward.md` for what it does and
+why it is off by default.
+
 ## The heading filter
 
 `cpp/src/heading_filter.cpp` ports `HeadingRefFilter` (written by hand by the project owner; the only

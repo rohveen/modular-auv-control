@@ -336,3 +336,44 @@ def test_attitude_integral_is_clamped_only_acts_inside_its_zone_and_resets():
     assert abs(tau[3] - 4.0 * 0.5) < 1e-12  # beyond 20 deg: no winding
     inside.reset()
     assert np.linalg.norm(inside.update(_level_meas(), ref, 0.01)) == 0.0
+
+
+def _moving_meas(u, v, w):
+    return Measurement(t=0.0, eta=np.array([0.0, 0.0, 2.0, 0.0, 0.0, 0.0]), nu=np.array([u, v, w, 0.0, 0.0, 0.0]))
+
+
+def test_munk_feedforward_is_off_by_default_and_matches_the_formula_when_on():
+    from auv.controller import Gains
+    ref = Reference(depth=2.0, heading=0.0, surge=0.5, sway=0.1)
+    meas = _moving_meas(0.5, 0.1, 0.15)
+    off = VehicleController().update(meas, ref, 0.02)
+    on = VehicleController(Gains(munk_added=(5.5, 12.7, 14.57))).update(meas, ref, 0.02)
+    assert np.array_equal(on[[0, 1, 2, 5]], off[[0, 1, 2, 5]])  # only roll and pitch change
+    assert off[3] == 0.0 and off[4] == 0.0
+    assert abs(on[3] - 0.1 * 0.15 * (14.57 - 12.7)) < 1e-12
+    assert abs(on[4] - 0.5 * 0.15 * (5.5 - 14.57)) < 1e-12
+
+
+def test_munk_feedforward_cancels_the_vehicles_own_coupling_term():
+    """The plant's C(nu) torque for pure translation is v x (M v); the feedforward must equal it (sign included)."""
+    from auv.controller import Gains
+    p = VehicleParams()
+    v = np.array([0.5, -0.2, 0.15])
+    Mv = p.mass_diag()[:3] * v
+    coupling = np.cross(v, Mv)  # the roll, pitch, yaw torque that the vehicle's dynamics subtract
+    c = VehicleController(Gains(munk_added=p.added[:3]))
+    tau = c.update(_moving_meas(*v), Reference(depth=2.0, heading=0.0, surge=v[0], sway=v[1]), 0.02)
+    assert abs(tau[3] - coupling[0]) < 1e-12 and abs(tau[4] - coupling[1]) < 1e-12
+
+
+def test_munk_feedforward_is_clamped_and_its_parameters_are_checked():
+    import pytest
+    from auv.controller import Gains
+    ref = Reference(depth=2.0, heading=0.0, surge=0.0, sway=0.0)
+    c = VehicleController(Gains(munk_added=(5.5, 12.7, 14.57), munk_limit=0.3))
+    tau = c.update(_moving_meas(1.0, 0.0, 1.0), ref, 0.02)  # formula would give -9.07 N m
+    assert tau[4] == -0.3
+    for bad in (dict(munk_limit=-1.0), dict(munk_limit=float("nan")), dict(munk_added=(1.0, 2.0)),
+                dict(munk_added=(1.0, float("nan"), 3.0))):
+        with pytest.raises(ValueError):
+            VehicleController(Gains(**bad))

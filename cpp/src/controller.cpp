@@ -52,8 +52,15 @@ Vec6 VehicleController::update(const Measurement& meas, const Reference& ref, do
   if (std::abs(theta) < g_.i_zone.attitude) {
     i_pitch_ = clamp(i_pitch_ - g_.attitude_ki * theta * dt, lim.attitude);
   }
-  const double k = -g_.attitude.kp * phi + i_roll_ - g_.attitude.kd * meas.nu(3);
-  const double m = -g_.attitude.kp * theta + i_pitch_ - g_.attitude.kd * meas.nu(4);
+  double k = -g_.attitude.kp * phi + i_roll_ - g_.attitude.kd * meas.nu(3);
+  double m = -g_.attitude.kp * theta + i_pitch_ - g_.attitude.kd * meas.nu(4);
+  if (g_.munk_added) {
+    // Munk moment (v x M v) with the measured body velocity, cancelled: roll v*w*(Za-Ya), pitch u*w*(Xa-Za)
+    const double u = meas.nu(0), v = meas.nu(1), w = meas.nu(2);
+    const auto& a = *g_.munk_added;
+    k = k + clamp(v * w * (a[2] - a[1]), g_.munk_limit);
+    m = m + clamp(u * w * (a[0] - a[2]), g_.munk_limit);
+  }
 
   // body-frame speed loops (PI)
   const double e_u = ref.surge - meas.nu(0);

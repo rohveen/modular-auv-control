@@ -36,7 +36,8 @@ def test_allocator_matches_including_saturation():
 
 @needs_cpp
 @pytest.mark.parametrize("gains", [Gains(), Gains(heading_rate=None), Gains(depth=(80.0, 5.0, 60.0), heading_rate=np.radians(30)),
-                                   Gains(attitude_ki=6.0)])
+                                   Gains(attitude_ki=6.0),
+                                   Gains(munk_added=(5.5, 12.7, 14.57), munk_limit=0.5)])
 def test_controller_follows_the_python_controller_step_by_step(gains):
     rng = np.random.default_rng(1)
     py, cpp = make_controller("python", gains), make_controller("cpp", gains)
@@ -116,6 +117,24 @@ def test_mission_with_the_attitude_integral_is_the_same_closed_loop():
     g = Gains(attitude=(8.0, 2.1), attitude_ki=6.0)
     lp, _, _, sp = run_mission(CURRENT, GUST, seed=4, gains=g)
     lc, _, _, sc = run_mission(CURRENT, GUST, seed=4, gains=g, backend="cpp")
+    assert len(lp["t"]) == len(lc["t"])
+    assert np.abs(lp["eta"] - lc["eta"]).max() < 1e-9
+    assert np.abs(lp["u_cmd"] - lc["u_cmd"]).max() < 1e-9
+
+
+@needs_cpp
+def test_both_backends_reject_bad_munk_parameters():
+    for bad in (dict(munk_limit=-1.0), dict(munk_added=(1.0, float("nan"), 3.0))):
+        for backend in ("python", "cpp"):
+            with pytest.raises(ValueError):
+                make_controller(backend, Gains(**bad))
+
+
+@needs_cpp
+def test_mission_with_munk_feedforward_is_the_same_closed_loop():
+    g = Gains(munk_added=(5.5, 12.7, 14.57))
+    lp, _, _, _ = run_mission(CURRENT, GUST, seed=4, gains=g)
+    lc, _, _, _ = run_mission(CURRENT, GUST, seed=4, gains=g, backend="cpp")
     assert len(lp["t"]) == len(lc["t"])
     assert np.abs(lp["eta"] - lc["eta"]).max() < 1e-9
     assert np.abs(lp["u_cmd"] - lc["u_cmd"]).max() < 1e-9

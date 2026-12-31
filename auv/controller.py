@@ -20,6 +20,10 @@ class Gains:
     # roll and pitch leveling: kp [N m/rad], kd [N m s/rad]; ki [N m/(rad s)] is the integral gain
     attitude: tuple = (4.0, 1.5)
     attitude_ki: float = 0.0
+    # Munk-moment feedforward for roll and pitch: the added masses (surge, sway, heave) [kg] the controller assumes;
+    # None (default) switches it off. munk_limit [N m] caps each feedforward torque (see docs/munk_feedforward.md).
+    munk_added: tuple | None = None
+    munk_limit: float = 1.5
     # body-frame surge speed loop: kp [N s/m], ki [N/m]
     surge: tuple = (40.0, 10.0)
     # body-frame sway speed loop: kp [N s/m], ki [N/m]
@@ -65,6 +69,11 @@ class HeadingRefFilter:
 class VehicleController:
     def __init__(self, gains=None):
         self.g = gains or Gains()
+        if not (np.isfinite(self.g.munk_limit) and self.g.munk_limit >= 0.0):
+            raise ValueError("munk_limit must be finite and not negative")
+        if self.g.munk_added is not None and (len(self.g.munk_added) != 3 or
+                                              not np.all(np.isfinite(self.g.munk_added))):
+            raise ValueError("munk_added must be three finite added masses (surge, sway, heave)")
         self.heading_filter = (
             HeadingRefFilter(self.g.heading_rate)
             if self.g.heading_rate is not None
@@ -114,6 +123,13 @@ class VehicleController:
             self.i_pitch = self._clamp(self.i_pitch - g.attitude_ki * theta * dt, lim["attitude"])
         k = -g.attitude[0] * phi + self.i_roll - g.attitude[1] * meas.nu[3]
         m = -g.attitude[0] * theta + self.i_pitch - g.attitude[1] * meas.nu[4]
+        if g.munk_added is not None:
+            # Munk moment on the body: (v x M v), with v the measured body velocity. Cancel it:
+            # roll  v*w*(Za - Ya), pitch  u*w*(Xa - Za). The rigid-body mass cancels in the differences.
+            u, v, w = meas.nu[0], meas.nu[1], meas.nu[2]
+            xa, ya, za = g.munk_added
+            k = k + self._clamp(v * w * (za - ya), g.munk_limit)
+            m = m + self._clamp(u * w * (xa - za), g.munk_limit)
 
         # body-frame speed loops (PI)
         e_u = ref.surge - meas.nu[0]
