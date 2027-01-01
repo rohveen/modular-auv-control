@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None):
+def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None, estimator=None):
     """ref_fn(measurement) -> (Reference, done). Returns a dict of logged arrays.
 
     "eta"/"nu" are the true simulator states. "depth_raw" is the measured depth and
@@ -10,10 +10,15 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None):
     measurement when no filter is given). "meas_eta"/"meas_nu"/"ref_*"/"dt" are the exact
     inputs of one controller step and "tau"/"u_cmd" its outputs, so a controller can be
     replayed from the log alone (see docs/log_format.md and auv/logio.py).
+    estimator (optional, auv.current_estimator.RelativeVelocityEstimator) fills meas.v_rel; its outputs are logged as
+    "v_rel_est" and "vc_est" (extra arrays, not part of the auv-log v1 file).
     """
     log = {k: [] for k in ["t", "dt", "eta", "nu", "meas_eta", "meas_nu",
                            "ref_depth", "ref_heading", "ref_surge", "ref_sway",
                            "tau", "u_cmd", "u_act", "depth_raw", "depth_est"]}
+    if estimator is not None:
+        log["v_rel_est"], log["vc_est"] = [], []
+    u = None  # thruster command of the previous step (none before the first)
     dt = vehicle.dt
     while vehicle.t < t_max:
         meas = vehicle.read_state()
@@ -21,6 +26,10 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None):
         if depth_filter is not None:
             meas.eta[2] = depth_filter.update(meas.eta[2], dt)
         log["depth_est"].append(meas.eta[2])  # what the controller actually sees
+        if estimator is not None:
+            meas.v_rel = estimator.update(meas, u, dt)
+            log["v_rel_est"].append(meas.v_rel.copy())
+            log["vc_est"].append(estimator.current)
         log["meas_eta"].append(meas.eta.copy())
         log["meas_nu"].append(meas.nu.copy())
         ref, done = ref_fn(meas)

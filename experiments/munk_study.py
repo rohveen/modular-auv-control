@@ -17,7 +17,12 @@ Bar, written before the first run. A feedforward candidate (B or D) passes if, a
   6. with a thruster dead zone of 0.5 N and of 1.0 N (nominal, 10 seeds): peak tilt at most 15 deg.
 Criterion 6 is expected to need the base to be PID (C and D); it is reported for all four.
 
-    python experiments/munk_study.py
+Round 2 (python experiments/munk_study.py estimated): the same bar, unchanged, with the feedforward fed by the EKF's
+water-relative velocity (auv/current_estimator.py, round-2 tuning, frozen before this run) instead of the ground velocity.
+Candidates B' and D' are compared with the round-1 A and C (read from results/munk_study.json; same seeds and code).
+
+    python experiments/munk_study.py            # round 1: ground velocity
+    python experiments/munk_study.py estimated  # round 2
 """
 import json
 import sys
@@ -31,6 +36,7 @@ import numpy as np
 
 import model_uncertainty as mu
 from auv.controller import Gains
+from auv.current_estimator import RelativeVelocityEstimator
 from auv.thrusters import ThrusterConfig
 from auv.vehicle import VehicleParams
 
@@ -41,6 +47,8 @@ CANDIDATES = {
     "B PD + feedforward": dict(attitude=(4.0, 1.5), ki=0.0, ff=True),
     "C PID 4/1.5 ki 6": dict(attitude=(4.0, 1.5), ki=6.0, ff=False),
     "D PID 4/1.5 ki 6 + feedforward": dict(attitude=(4.0, 1.5), ki=6.0, ff=True),
+    "B' PD + feedforward (estimated)": dict(attitude=(4.0, 1.5), ki=0.0, ff=True, est=True),
+    "D' PID 4/1.5 ki 6 + feedforward (estimated)": dict(attitude=(4.0, 1.5), ki=6.0, ff=True, est=True),
 }
 MODEL_ERROR = [{"added_heave": 30}, {"added_heave": -30}, {"added_surge": 30}, {"added_surge": -30},
                {"added_mass": 30}, {"added_mass": -30}]
@@ -55,19 +63,20 @@ def gains_for(c):
 def job(args):
     cname, values, seed, dz = args
     thr = ThrusterConfig(dead_zone=dz) if dz else None
-    return mu.evaluate(values, seed, gains=gains_for(CANDIDATES[cname]), thrusters=thr)
+    est = (lambda v: RelativeVelocityEstimator(q_cur_z=0.002)) if CANDIDATES[cname].get("est") else None
+    return mu.evaluate(values, seed, gains=gains_for(CANDIDATES[cname]), thrusters=thr, estimator=est)
 
 
 def mean(runs, k):
     return float(np.mean([r[k] for r in runs]))
 
 
-def study(workers=2, log=print):
+def study(names, workers=2, log=print):
     rng = np.random.default_rng(0)
     draws = [mu.draw_mc(rng) for _ in range(100)]
     res = {}
     with ProcessPoolExecutor(max_workers=workers) as ex:
-        for cname in CANDIDATES:
+        for cname in names:
             nom = list(ex.map(job, [(cname, {}, s, 0.0) for s in range(10)]))
             cases = {}
             for case in MODEL_ERROR + OTHER_WORST:
@@ -89,7 +98,14 @@ def study(workers=2, log=print):
                        "tilt_mean": mean(mc, "tilt_deg"), "n_other_fail": int(other)},
             }
             log(f"{cname}: done")
-    for ff, base in (("B PD + feedforward", "A default PD"), ("D PID 4/1.5 ki 6 + feedforward", "C PID 4/1.5 ki 6")):
+    if "A default PD" not in res:  # round 2 compares with the stored round-1 results
+        res.update({k: v for k, v in json.loads((RESULTS / "munk_study.json").read_text()).items()
+                    if k in ("A default PD", "C PID 4/1.5 ki 6")})
+    pairs = (("B PD + feedforward", "A default PD"), ("D PID 4/1.5 ki 6 + feedforward", "C PID 4/1.5 ki 6"),
+             ("B' PD + feedforward (estimated)", "A default PD"), ("D' PID 4/1.5 ki 6 + feedforward (estimated)", "C PID 4/1.5 ki 6"))
+    for ff, base in pairs:
+        if ff not in res:
+            continue
         r, b = res[ff], res[base]
         crit = {
             "1 nominal tilt <= 5": r["nominal"]["tilt_deg"] <= 5.0,
@@ -108,8 +124,10 @@ def study(workers=2, log=print):
 
 
 if __name__ == "__main__":
-    res = study()
-    (RESULTS / "munk_study.json").write_text(json.dumps(res, indent=1))
+    est = len(sys.argv) > 1 and sys.argv[1] == "estimated"
+    names = [n for n in CANDIDATES if ("est" in CANDIDATES[n]) == est]
+    res = study(names)
+    (RESULTS / ("munk_study_estimated.json" if est else "munk_study.json")).write_text(json.dumps(res, indent=1))
     for cname, r in res.items():
         n = r["nominal"]
         print(f"\n{cname}: nominal tilt {n['tilt_deg']:.1f} deg, cte rms {n['cross_track_rmse_m']:.3f}, hdg ovs {n['heading_overshoot_pct']:.2f}, "

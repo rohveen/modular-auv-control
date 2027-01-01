@@ -1,0 +1,86 @@
+{
+ "nominal_mission": {
+  "v_rel_rms": 0.013454847079679916,
+  "v_rel_rms_max": 0.016786612121523076,
+  "current_rms": 0.013725537980375924,
+  "ground_baseline": 0.1850692268735537
+ },
+ "nominal_step": {
+  "v_rel_rms": 0.020200585572009856,
+  "v_rel_rms_max": 0.029116415958968887,
+  "ground_baseline": 0.18420576982374842
+ },
+ "cases": {
+  "mass -30": {
+   "v_rel_rms": 0.020566093609575425,
+   "ground_baseline": 0.1850423954940022
+  },
+  "mass +30": {
+   "v_rel_rms": 0.020369043557410392,
+   "ground_baseline": 0.18484903132159541
+  },
+  "added_mass -30": {
+   "v_rel_rms": 0.017351431576683653,
+   "ground_baseline": 0.1848955880542076
+  },
+  "added_mass +30": {
+   "v_rel_rms": 0.015212827244722438,
+   "ground_baseline": 0.18527964579088968
+  },
+  "drag -30": {
+   "v_rel_rms": 0.11147110714487334,
+   "ground_baseline": 0.18536896869997654
+  },
+  "drag +30": {
+   "v_rel_rms": 0.09216840187653551,
+   "ground_baseline": 0.18467897407458497
+  },
+  "thrust_gain -30": {
+   "v_rel_rms": 0.13611753789534392,
+   "ground_baseline": 0.18465903208781664
+  },
+  "thrust_gain +30": {
+   "v_rel_rms": 0.08753698406054519,
+   "ground_baseline": 0.18521991600770168
+  },
+  "net_buoyancy -4": {
+   "v_rel_rms": 0.14050618421741112,
+   "ground_baseline": 0.18498534708701048
+  },
+  "net_buoyancy +4": {
+   "v_rel_rms": 0.1441201127282563,
+   "ground_baseline": 0.18496231561886303
+  },
+  "cb_offset_x -3": {
+   "v_rel_rms": 0.014424456861929419,
+   "ground_baseline": 0.1939864612701603
+  },
+  "cb_offset_x +3": {
+   "v_rel_rms": 0.014908332881851897,
+   "ground_baseline": 0.1956127737885277
+  },
+  "cb_offset_y -3": {
+   "v_rel_rms": 0.013115912287687609,
+   "ground_baseline": 0.18472244405372173
+  },
+  "cb_offset_y +3": {
+   "v_rel_rms": 0.013379353144658985,
+   "ground_baseline": 0.18594714321031786
+  }
+ },
+ "monte_carlo": {
+  "better_than_ground": 100,
+  "at_most_0.08": 40,
+  "median": 0.08623065265476987,
+  "worst": 0.16226501731344073,
+  "ground_median": 0.18607587372204976
+ },
+ "criteria": {
+  "E1": true,
+  "E2": true,
+  "E3": true,
+  "E4": false,
+  "E5": true
+ },
+ "passes": false
+}

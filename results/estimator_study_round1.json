@@ -1,0 +1,86 @@
+{
+ "nominal_mission": {
+  "v_rel_rms": 0.014823544659281587,
+  "v_rel_rms_max": 0.018507773035428714,
+  "current_rms": 0.013445631239708895,
+  "ground_baseline": 0.1850692268735537
+ },
+ "nominal_step": {
+  "v_rel_rms": 0.022989493917453845,
+  "v_rel_rms_max": 0.030891804537281627,
+  "ground_baseline": 0.18420576982374842
+ },
+ "cases": {
+  "mass -30": {
+   "v_rel_rms": 0.021481349369858717,
+   "ground_baseline": 0.1850423954940022
+  },
+  "mass +30": {
+   "v_rel_rms": 0.021632734370246317,
+   "ground_baseline": 0.18484903132159541
+  },
+  "added_mass -30": {
+   "v_rel_rms": 0.018874169452551846,
+   "ground_baseline": 0.1848955880542076
+  },
+  "added_mass +30": {
+   "v_rel_rms": 0.017630648155884093,
+   "ground_baseline": 0.18527964579088968
+  },
+  "drag -30": {
+   "v_rel_rms": 0.11235615522679494,
+   "ground_baseline": 0.18536896869997654
+  },
+  "drag +30": {
+   "v_rel_rms": 0.09271646305126977,
+   "ground_baseline": 0.18467897407458497
+  },
+  "thrust_gain -30": {
+   "v_rel_rms": 0.15302271740862122,
+   "ground_baseline": 0.18465903208781664
+  },
+  "thrust_gain +30": {
+   "v_rel_rms": 0.10296153478838921,
+   "ground_baseline": 0.18521991600770168
+  },
+  "net_buoyancy -4": {
+   "v_rel_rms": 0.2886614832015922,
+   "ground_baseline": 0.18498534708701048
+  },
+  "net_buoyancy +4": {
+   "v_rel_rms": 0.2393594767848258,
+   "ground_baseline": 0.18496231561886303
+  },
+  "cb_offset_x -3": {
+   "v_rel_rms": 0.013301742641439745,
+   "ground_baseline": 0.1939864612701603
+  },
+  "cb_offset_x +3": {
+   "v_rel_rms": 0.013765545975249488,
+   "ground_baseline": 0.1956127737885277
+  },
+  "cb_offset_y -3": {
+   "v_rel_rms": 0.013998409800749997,
+   "ground_baseline": 0.18472244405372173
+  },
+  "cb_offset_y +3": {
+   "v_rel_rms": 0.01370714012830089,
+   "ground_baseline": 0.18594714321031786
+  }
+ },
+ "monte_carlo": {
+  "better_than_ground": 86,
+  "at_most_0.08": 18,
+  "median": 0.1221052502570921,
+  "worst": 0.29014878799154975,
+  "ground_median": 0.18607587372204976
+ },
+ "criteria": {
+  "E1": true,
+  "E2": true,
+  "E3": true,
+  "E4": false,
+  "E5": false
+ },
+ "passes": false
+}

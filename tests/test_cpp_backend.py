@@ -138,3 +138,13 @@ def test_mission_with_munk_feedforward_is_the_same_closed_loop():
     assert len(lp["t"]) == len(lc["t"])
     assert np.abs(lp["eta"] - lc["eta"]).max() < 1e-9
     assert np.abs(lp["u_cmd"] - lc["u_cmd"]).max() < 1e-9
+
+
+@needs_cpp
+def test_the_cpp_controller_refuses_an_estimated_relative_velocity_with_the_feedforward_on():
+    from auv.interfaces import Measurement, Reference
+    ref = Reference(depth=2.0, heading=0.0, surge=0.0, sway=0.0)
+    meas = Measurement(0.0, np.array([0, 0, 2.0, 0, 0, 0]), np.array([0.5, 0, 0.1, 0, 0, 0]), v_rel=np.array([0.2, 0, 0.1]))
+    with pytest.raises(NotImplementedError):
+        make_controller("cpp", Gains(munk_added=(5.5, 12.7, 14.57))).update(meas, ref, 0.02)
+    make_controller("cpp", Gains()).update(meas, ref, 0.02)  # without the feedforward nothing reads it

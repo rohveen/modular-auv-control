@@ -48,6 +48,7 @@ class CppController:
 
     def __init__(self, gains=None):
         g = gains or Gains()
+        self._munk = g.munk_added is not None
         lim, zone = g.i_limit, g.i_zone
         self._c = cpp_module().Controller(
             depth=tuple(g.depth), heading=tuple(g.heading), attitude=tuple(g.attitude),
@@ -63,6 +64,8 @@ class CppController:
         self._c.reset()
 
     def update(self, meas, ref, dt):
+        if meas.v_rel is not None and self._munk:
+            raise NotImplementedError("the C++ controller does not take an estimated water-relative velocity yet")
         return self._c.update(float(meas.t), meas.eta, meas.nu, float(ref.depth), float(ref.heading),
                               float(ref.surge), float(ref.sway), float(dt))
 

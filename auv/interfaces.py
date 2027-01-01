@@ -16,6 +16,7 @@ class Measurement:
     t: float            # time [s]
     eta: np.ndarray     # [x, y, z, roll, pitch, yaw]  (m, rad), world NED
     nu: np.ndarray      # [u, v, w, p, q, r]           (m/s, rad/s), body frame
+    v_rel: np.ndarray | None = None  # estimated body velocity relative to the water [u, v, w]; None if not estimated
 
 
 @dataclass

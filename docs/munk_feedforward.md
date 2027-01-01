@@ -56,6 +56,31 @@ Peak roll/pitch in degrees (the larger of the step and mission runs):
   centre-of-buoyancy x cases. These are side effects of a torque offset that happens to help there, not evidence that the feedforward is right.
 - No regression in cross-track, depth, heading overshoot or thruster activity (criterion 5 passes for both).
 
+## Round 2: fed by the estimator (`results/munk_study_estimated.json`)
+
+The same bar, unchanged, with the feedforward fed by `auv/current_estimator.py` (`docs/current_estimator.md`) instead of the ground velocity
+(`python experiments/munk_study.py estimated`; A and C are the round-1 results). Peak tilt in degrees:
+
+| | A PD | B' PD + FF (est.) | C PID | D' PID + FF (est.) |
+|---|---|---|---|---|
+| nominal | 10.8 | 4.0 | 5.7 | 4.0 |
+| heave added mass +30 % / -30 % | 34.2 / 4.5 | 4.6 / 4.8 | 6.2 / 4.4 | 4.6 / 4.9 |
+| surge added mass +30 % / -30 % | 6.5 / 18.1 | 3.8 / 4.4 | 5.3 / 5.9 | 3.9 / 4.3 |
+| all added masses +30 % / -30 % | 24.7 / 4.9 | 4.3 / 4.8 | 6.2 / 4.8 | 4.3 / 4.5 |
+| centre of buoyancy x +3 / -3 cm | 47.1 / 45.7 | 36.2 / 30.5 | 45.2 / 41.7 | 32.2 / 26.5 |
+| centre of buoyancy y +3 / -3 cm | 29.1 / 30.0 | 29.6 / 28.6 | 26.3 / 26.4 | 26.6 / 26.4 |
+| thrust -30 % | 20.0 | 3.2 | 6.1 | 3.3 |
+| Monte Carlo draws at or above 15 deg | 87 | 72 | 37 | 36 |
+| nominal with a 0.5 / 1.0 N dead zone | 17.3 / 23.1 | 5.2 / 6.4 | 6.4 / 10.9 | 4.6 / 6.2 |
+
+**Still not a pass by the letter of the bar, but only just.** Criteria 1 (nominal at most 5 deg), 3, 4, 5 and 6 pass for both. Criterion 2 (in every added-mass case:
+at most 15 deg *and* no worse than the base) fails on one case: heave added mass -30 %, where B' gives 4.8 against A's 4.5 deg and D' gives
+4.9 against C's 4.4 deg (the nominal feedforward over-compensates when the true heave added mass is smaller). Every other model-error case is
+better than its base, the +30 % heave case from 34.2 to 4.6 deg, which was the reason for including it. Five seeds per case, so 0.3 to 0.5 deg is
+within seed-to-seed spread; I am not treating it as a pass or changing the criterion after the fact. The centre-of-buoyancy cases
+(26 to 36 deg) are unaffected: feedforward cannot cancel a static offset. Single seed, noise off: step / mission peak 3.5 / 0.7 deg with the estimated
+velocity (ground velocity 11.1 / 2.4, oracle 0.3 / 0.8). Default stays off.
+
 ## What would make it work
 
 A water-relative velocity estimate: a current estimator, in the roadmap's EKF step, or a sensor that gives water-track velocity.

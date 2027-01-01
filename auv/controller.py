@@ -126,7 +126,8 @@ class VehicleController:
         if g.munk_added is not None:
             # Munk moment on the body: (v x M v), with v the measured body velocity. Cancel it:
             # roll  v*w*(Za - Ya), pitch  u*w*(Xa - Za). The rigid-body mass cancels in the differences.
-            u, v, w = meas.nu[0], meas.nu[1], meas.nu[2]
+            # velocity relative to the water if an estimator supplies it, otherwise over the ground
+            u, v, w = (meas.v_rel if meas.v_rel is not None else meas.nu[:3])
             xa, ya, za = g.munk_added
             k = k + self._clamp(v * w * (za - ya), g.munk_limit)
             m = m + self._clamp(u * w * (xa - za), g.munk_limit)

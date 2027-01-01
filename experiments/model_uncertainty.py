@@ -86,17 +86,19 @@ def make_vehicle(values):
     return p, gain
 
 
-def evaluate(values, seed, attitude=None, gains=None, thrusters=None):
+def evaluate(values, seed, attitude=None, gains=None, thrusters=None, estimator=None):
     """One perturbed vehicle, one noise seed: the step and the mission. Returns metrics and pass.
 
     attitude: optional (kp, kd) or (kp, kd, ki) for the roll/pitch loop; None keeps the default gains.
-    gains: a full Gains object instead (overrides attitude); thrusters: a ThrusterConfig for the simulated vehicle only."""
+    gains: a full Gains object instead (overrides attitude); thrusters: a ThrusterConfig for the simulated vehicle only;
+    estimator: a function vehicle -> RelativeVelocityEstimator."""
     params, gain = make_vehicle(values)
     if gains is None and attitude is not None:
         gains = Gains(attitude=tuple(attitude[:2]), attitude_ki=attitude[2] if len(attitude) > 2 else 0.0)
-    slog, sm = run_step(seed=seed, params=params, thrust_gain=gain, gains=gains, thrusters=thrusters)
+    slog, sm = run_step(seed=seed, params=params, thrust_gain=gain, gains=gains, thrusters=thrusters,
+                    estimator=estimator)
     mlog, _, cte, ms = run_mission(CURRENT, GUST, seed=seed, params=params, thrust_gain=gain, gains=gains,
-                                   thrusters=thrusters)
+                                   thrusters=thrusters, estimator=estimator)
     depth = sm["depth_step_0.5m_to_2.5m"]
     m = {
         "cross_track_rmse_m": ms["cross_track_rmse_m"],
