@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None, estimator=None):
+def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None, estimator=None, health=None):
     """ref_fn(measurement) -> (Reference, done). Returns a dict of logged arrays.
 
     "eta"/"nu" are the true simulator states. "depth_raw" is the measured depth and
@@ -10,6 +10,8 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None, estima
     measurement when no filter is given). "meas_eta"/"meas_nu"/"ref_*"/"dt" are the exact
     inputs of one controller step and "tau"/"u_cmd" its outputs, so a controller can be
     replayed from the log alone (see docs/log_format.md and auv/logio.py).
+    health (optional, a function vehicle -> per-thruster effectiveness, or None) is what the allocator is told about the
+    thrusters each step (0 = failed); it is logged as "effectiveness" (an extra array, not in the auv-log v1 file).
     estimator (optional, auv.current_estimator.RelativeVelocityEstimator) fills meas.v_rel; its outputs are logged as
     "v_rel_est" and "vc_est" (extra arrays, not part of the auv-log v1 file).
     """
@@ -18,6 +20,8 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None, estima
                            "tau", "u_cmd", "u_act", "depth_raw", "depth_est"]}
     if estimator is not None:
         log["v_rel_est"], log["vc_est"] = [], []
+    if health is not None:
+        log["effectiveness"] = []
     u = None  # thruster command of the previous step (none before the first)
     dt = vehicle.dt
     while vehicle.t < t_max:
@@ -34,7 +38,12 @@ def run(vehicle, controller, allocator, ref_fn, t_max, depth_filter=None, estima
         log["meas_nu"].append(meas.nu.copy())
         ref, done = ref_fn(meas)
         tau = controller.update(meas, ref, dt)
-        u = allocator.allocate(tau)
+        if health is None:
+            u = allocator.allocate(tau)
+        else:
+            eff = health(vehicle)
+            log["effectiveness"].append(np.array(eff, float))
+            u = allocator.allocate(tau, eff)
         vehicle.send_thrust(u)
         log["t"].append(vehicle.t)
         log["dt"].append(dt)

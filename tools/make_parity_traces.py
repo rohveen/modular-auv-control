@@ -34,6 +34,20 @@ def write_allocator_cases(path, n=2000, seed=7):
             f.write(",".join(repr(float(v)) for v in row) + "\n")
     return int((np.abs(taus @ cfg.B_pinv.T).max(axis=1) > cfg.max_thrust).sum())
 
+def write_faulty_allocator_cases(path, n=2000, seed=17):
+    """Random requests with random per-thruster effectiveness (0 = failed, else 0.05 to 1.5), including two failed thrusters
+    of the same group (a lost degree of freedom) and saturating requests. Row: tau(6), effectiveness(8), thrusts(8)."""
+    rng = np.random.default_rng(seed)
+    cfg = ThrusterConfig()
+    scale = rng.choice([1.0, 10.0, 60.0, 300.0], size=(n, 1))
+    taus = rng.normal(size=(n, 6)) * scale * np.array([1, 1, 1, 0.1, 0.1, 0.1])
+    with open(path, "w") as f:
+        f.write("# faulty allocator cases: tau x6, effectiveness x8, u x8\n")
+        for tau in taus:
+            e = rng.choice([0.0, 0.05, 0.3, 0.7, 1.0, 1.5], size=8, p=[0.25, 0.1, 0.15, 0.15, 0.25, 0.1])
+            f.write(",".join(repr(float(v)) for v in [*tau, *e, *cfg.allocate(tau, e)]) + "\n")
+
+
 def write_controller_cases(path, gains, n=1000, seed=11):
     """Single controller steps from a fresh controller at random states, with the given gains.
     Row: dt, eta(6), nu(6), ref(depth, heading, surge, sway), then the 6 outputs tau."""
@@ -151,6 +165,7 @@ if __name__ == "__main__":
     write_controller_cases(out / "controller_cases.csv", nofilter)
     write_controller_cases(out / "controller_cases_filter.csv", Gains())
     write_attitude_sequences(out / "attitude_sequences.csv", Gains(attitude_ki=6.0))
+    write_faulty_allocator_cases(out / "allocator_cases_faulty.csv")
     write_controller_cases(out / "controller_cases_munk.csv", Gains(munk_added=(5.5, 12.7, 14.57), munk_limit=0.8))
     saturated = write_allocator_cases(out / "allocator_cases.csv")
     print(f"{saturated} of 2000 allocator cases saturate")

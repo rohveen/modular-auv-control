@@ -68,6 +68,14 @@ Six motions need at least six thrusters, so eight gives two spare. The matrix ha
 
 Each thruster has a limit (`max_thrust`, 40 N here). If the controller demands more, the allocator scales all eight thrusters down by the same factor. Clipping each one separately would change the mix and push the vehicle in a different direction than intended.
 
+## When a thruster fails
+
+`ThrusterConfig.allocate(tau, effectiveness)` (and the C++ `Allocator::allocate(tau, effectiveness)`) takes one value per thruster:
+how much thrust it really delivers per newton commanded, 0 for a dead one. It then uses `B * diag(effectiveness)`, so a failed
+thruster gets exactly no command and the others take its share. Values must be 0 or between 0.05 and 2 (below 5 % call it failed).
+Any single thruster can fail and the remaining seven still give full 6-DOF authority; two failed thrusters from the same group
+(two horizontal or two vertical) remove a degree of freedom. See `docs/fault_handling.md`.
+
 ## Simplifications in this model
 
 - By default thrust is assumed linear and equally strong forward and backward. Real thrusters are weaker in reverse and have a dead band; both can now be switched on in the simulated vehicle only (`docs/thruster_model.md`).

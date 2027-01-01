@@ -36,6 +36,44 @@ void expect_allocator_matches(const char* name) {
 
 }  // namespace
 
+// Random requests with random per-thruster effectiveness: failed (0), weak and strong thrusters, rank-losing pairs, saturation.
+TEST(AllocatorParity, RandomRequestsWithFailedAndWeakThrusters) {
+  std::ifstream in(trace("allocator_cases_faulty.csv"));
+  ASSERT_TRUE(in.is_open());
+  const auv::Allocator alloc;
+  std::string line;
+  std::getline(in, line);  // comment line
+  int rows = 0, with_dead = 0;
+  double worst = 0.0;
+  while (std::getline(in, line)) {
+    std::stringstream ss(line);
+    std::string cell;
+    std::vector<double> v;
+    while (std::getline(ss, cell, ',')) v.push_back(std::stod(cell));
+    ASSERT_EQ(v.size(), 22u);  // tau(6), effectiveness(8), u(8)
+    auv::Vec6 tau;
+    auv::Vec8 e, expected;
+    for (int i = 0; i < 6; ++i) tau(i) = v[i];
+    for (int i = 0; i < 8; ++i) {
+      e(i) = v[6 + i];
+      expected(i) = v[14 + i];
+    }
+    const auv::Vec8 u = alloc.allocate(tau, e);
+    worst = std::max(worst, (u - expected).cwiseAbs().maxCoeff());
+    for (int i = 0; i < 8; ++i) {
+      if (e(i) == 0.0) {
+        EXPECT_EQ(u(i), 0.0) << "a failed thruster must get no command";
+        break;
+      }
+    }
+    if ((e.array() == 0.0).any()) ++with_dead;
+    ++rows;
+  }
+  EXPECT_EQ(rows, 2000);
+  EXPECT_GT(with_dead, 1500);
+  EXPECT_LT(worst, 1e-9) << "largest difference from Python was " << worst << " N";
+}
+
 TEST(AllocatorParity, StepScenario) { expect_allocator_matches("step.csv"); }
 TEST(AllocatorParity, WaypointMission) { expect_allocator_matches("mission.csv"); }
 

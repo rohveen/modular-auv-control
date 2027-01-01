@@ -49,7 +49,7 @@ def restoring(params, eta):
 
 class SimulatedVehicle(VehicleInterface):
     def __init__(self, params=None, thrusters=None, dt=0.02, current=(0.0, 0.0, 0.0),
-                 gust_amp=0.0, noise=True, seed=0, eta0=None, thrust_gain=1.0):
+                 gust_amp=0.0, noise=True, seed=0, eta0=None, thrust_gain=1.0, faults=()):
         self.p = params or VehicleParams()
         self.thr = thrusters or ThrusterConfig()
         self.dt = dt
@@ -68,6 +68,12 @@ class SimulatedVehicle(VehicleInterface):
         self.thrust_gain = np.broadcast_to(np.asarray(thrust_gain, float), (self.thr.n,)).copy()
         if np.any(self.thrust_gain < 0.0) or not np.all(np.isfinite(self.thrust_gain)):
             raise ValueError("thrust_gain must be finite and not negative")
+        # thruster faults: (time [s], thruster index, gain) - from that time on that thruster delivers `gain` times the
+        # thrust (0 = dead), on top of thrust_gain. A later entry for the same thruster replaces an earlier one.
+        self.faults = tuple(sorted((float(t), int(i), float(g)) for t, i, g in faults))
+        for t, i, g in self.faults:
+            if not (np.isfinite(t) and t >= 0.0 and 0 <= i < self.thr.n and np.isfinite(g) and g >= 0.0):
+                raise ValueError("a fault is (time >= 0, thruster index, gain >= 0)")
         self.t = 0.0
         # measurement noise std: [x y z], [roll pitch yaw], [u v w], [p q r]
         self.sigma = np.array([0.05, 0.05, 0.01, 0.003, 0.003, 0.005,
@@ -95,7 +101,7 @@ class SimulatedVehicle(VehicleInterface):
         Mv, Iw = self.M[:3] * v, self.M[3:] * w
         C = np.concatenate([np.cross(w, Mv), np.cross(v, Mv) + np.cross(w, Iw)])
         D = (self.lin + self.quad * np.abs(nu_r)) * nu_r
-        tau = self.thr.B @ (self.thrust_gain * thr)
+        tau = self.thr.B @ ((self.thrust_gain if not self.faults else self.thrust_gain * self.fault_effectiveness(t)) * thr)
         nu_r_dot = (tau - C - D - restoring(self.p, eta)) / self.M
         nu_dot = nu_r_dot.copy()
         # nu = nu_r + nu_c, with nu_c = R^T vc rotating with the body
@@ -112,6 +118,15 @@ class SimulatedVehicle(VehicleInterface):
         k4 = self._deriv(x + h * k3, t + h, u)
         self.x = x + h / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
         self.t += h
+
+    def fault_effectiveness(self, t=None):
+        """Per-thruster factor from the injected faults alone at time t (ones if none has started). Not the thrust_gain."""
+        t = self.t if t is None else t
+        e = np.ones(self.thr.n)
+        for t_on, i, g in self.faults:
+            if t >= t_on:
+                e[i] = g
+        return e
 
     # ---- interface ---------------------------------------------------------
     def send_thrust(self, thrust_cmd):

@@ -3,6 +3,8 @@
 // so the direction of the commanded force/torque is preserved.
 #pragma once
 
+#include <optional>
+
 #include "auv/types.hpp"
 
 namespace auv {
@@ -16,6 +18,10 @@ class Allocator {
 
   // Minimum-norm allocation u = pinv(B) * tau, then scaled so max |u_i| <= max_thrust.
   Vec8 allocate(const Vec6& tau) const;
+
+  // With per-thruster effectiveness (0 = failed, else 0.05 to 2): u = pinv(B * diag(effectiveness)) * tau, then the same
+  // scaling. Throws std::invalid_argument for an effectiveness outside those values.
+  Vec8 allocate(const Vec6& tau, const std::optional<Vec8>& effectiveness) const;
 
   const Mat6x8& B() const { return B_; }
   double max_thrust() const { return max_thrust_; }

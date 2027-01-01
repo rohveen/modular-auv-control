@@ -96,8 +96,9 @@ class CppAllocator:
         config = config or ThrusterConfig()
         self._a = cpp_module().Allocator(np.asarray(config.B, float), float(config.max_thrust))
 
-    def allocate(self, tau):
-        return self._a.allocate(np.asarray(tau, float))
+    def allocate(self, tau, effectiveness=None):
+        e = None if effectiveness is None else np.asarray(effectiveness, float)
+        return self._a.allocate(np.asarray(tau, float), e)
 
 
 def _check(backend):

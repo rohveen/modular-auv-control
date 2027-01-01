@@ -41,7 +41,9 @@ PYBIND11_MODULE(_auv_cpp, m) {
 
   py::class_<auv::Allocator>(m, "Allocator")
       .def(py::init<const auv::Mat6x8&, double>(), py::arg("B"), py::arg("max_thrust") = 40.0)
-      .def("allocate", &auv::Allocator::allocate, py::arg("tau"))
+      .def("allocate", [](const auv::Allocator& a, const auv::Vec6& tau, const std::optional<auv::Vec8>& e) {
+             return a.allocate(tau, e);
+           }, py::arg("tau"), py::arg("effectiveness") = py::none())
       .def_property_readonly("max_thrust", &auv::Allocator::max_thrust);
   m.def("default_B", &auv::default_B, "The default 6x8 thruster configuration matrix");
 

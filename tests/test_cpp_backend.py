@@ -148,3 +148,27 @@ def test_the_cpp_controller_refuses_an_estimated_relative_velocity_with_the_feed
     with pytest.raises(NotImplementedError):
         make_controller("cpp", Gains(munk_added=(5.5, 12.7, 14.57))).update(meas, ref, 0.02)
     make_controller("cpp", Gains()).update(meas, ref, 0.02)  # without the feedforward nothing reads it
+
+
+@needs_cpp
+def test_both_allocators_agree_with_failed_and_weak_thrusters_and_reject_bad_effectiveness():
+    from auv.backends import make_allocator
+    py, cpp = make_allocator("python"), make_allocator("cpp")
+    rng = np.random.default_rng(5)
+    for _ in range(300):
+        tau = rng.normal(size=6) * rng.choice([3, 30, 200])
+        e = rng.choice([0.0, 0.05, 0.3, 1.0, 1.5], size=8)
+        assert np.abs(py.allocate(tau, e) - cpp.allocate(tau, e)).max() < 1e-9
+    for a in (py, cpp):
+        with pytest.raises(ValueError):
+            a.allocate(np.zeros(6), np.array([1, 1, 1, 0.01, 1, 1, 1, 1.0]))
+
+
+@needs_cpp
+def test_a_mission_with_a_thruster_failure_is_the_same_closed_loop_in_both_backends():
+    kw = dict(seed=2, faults=[(20.0, 1, 0.0), (40.0, 6, 0.4)], fault_knowledge="oracle")
+    lp, _, _, _ = run_mission(CURRENT, GUST, **kw)
+    lc, _, _, _ = run_mission(CURRENT, GUST, backend="cpp", **kw)
+    assert len(lp["t"]) == len(lc["t"])
+    assert np.abs(lp["eta"] - lc["eta"]).max() < 1e-9
+    assert np.abs(lp["u_cmd"] - lc["u_cmd"]).max() < 1e-9

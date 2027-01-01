@@ -31,6 +31,13 @@ def default_B():
     return np.array(cols).T  # 6 x 8
 
 
+def check_effectiveness(effectiveness, n):
+    e = np.asarray(effectiveness, float)
+    if e.shape != (n,) or not np.all(np.isfinite(e)) or np.any((e != 0.0) & ((e < 0.05) | (e > 2.0))):
+        raise ValueError(f"effectiveness must be {n} values, each 0 or in [0.05, 2]")
+    return e
+
+
 @dataclass
 class ThrusterConfig:
     max_thrust: float = 40.0   # N per thruster (each direction)
@@ -83,10 +90,21 @@ class ThrusterConfig:
     def n(self):
         return self.B.shape[1]
 
-    def allocate(self, tau_cmd):
+    def allocate(self, tau_cmd, effectiveness=None):
         """Minimum-norm allocation. If any thruster saturates, scale all thrusters
-        down together so the direction of the commanded force/torque is preserved."""
-        u = self.B_pinv @ np.asarray(tau_cmd, float)
+        down together so the direction of the commanded force/torque is preserved.
+
+        effectiveness (optional, one value per thruster): how much thrust each thruster really delivers per newton commanded,
+        0 for a dead one. The allocation then uses B*diag(effectiveness), so a failed thruster gets no command and the others
+        take its share. Each value must be 0 or in [0.05, 2]: below 5 % treat the thruster as failed. None (the default)
+        means all healthy and takes exactly the original path.
+        """
+        if effectiveness is None:
+            u = self.B_pinv @ np.asarray(tau_cmd, float)
+        else:
+            e = check_effectiveness(effectiveness, self.n)
+            u = np.linalg.pinv(self.B * e[None, :]) @ np.asarray(tau_cmd, float)
+            u[e == 0.0] = 0.0  # a failed thruster gets exactly no command (the pseudo-inverse leaves rounding dust)
         peak = np.max(np.abs(u))
         if peak > self.max_thrust:
             u = u * (self.max_thrust / peak)

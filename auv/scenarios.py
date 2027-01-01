@@ -30,8 +30,19 @@ def no_depth_filter(vehicle):
     return None
 
 
+def _health(fault_knowledge):
+    """What the allocator is told about the thrusters: "none" (nothing, the original behaviour) or "oracle" (the injected
+    faults, known exactly and from the moment they start: the best any fault detector could do)."""
+    if fault_knowledge == "none":
+        return None
+    if fault_knowledge == "oracle":
+        return lambda veh: veh.fault_effectiveness()
+    raise ValueError("fault_knowledge must be 'none' or 'oracle'")
+
+
 def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filter, depth_sigma=None,
-             backend="python", params=None, thrust_gain=1.0, thrusters=None, estimator=None):
+             backend="python", params=None, thrust_gain=1.0, thrusters=None, estimator=None, faults=(),
+             fault_knowledge="none"):
     """0.5 -> 2.5 m depth step and 0 -> 60 deg heading step at t = 1 s, with current and gusts.
 
     depth_filter is a function vehicle -> filter (or None for raw depth), so the filter can see
@@ -41,12 +52,14 @@ def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filte
     time constant, dead zone, breakout, forward/reverse limits) change the plant but not the controller,
     which is how model error is studied (experiments/model_uncertainty.py).
     estimator is a function vehicle -> RelativeVelocityEstimator (or None), like depth_filter.
+    faults: tuples (time, thruster index, gain) injected into the simulated vehicle (gain 0 = dead); fault_knowledge: "none"
+    (the allocator is not told) or "oracle" (told exactly, from the moment the fault starts).
     Returns (log, metrics).
     """
     z0, z1, psi1, t_step = STEP["z0"], STEP["z1"], STEP["psi1"], STEP["t_step"]
     veh = SimulatedVehicle(current=CURRENT, gust_amp=GUST, noise=noise,
                            seed=STEP_SEED if seed is None else seed,
-                           eta0=[0, 0, z0, 0, 0, 0], params=params, thrust_gain=thrust_gain, thrusters=thrusters)
+                           eta0=[0, 0, z0, 0, 0, 0], params=params, thrust_gain=thrust_gain, thrusters=thrusters, faults=faults)
     if depth_sigma is not None:
         veh.sigma[2] = depth_sigma
 
@@ -55,7 +68,7 @@ def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filte
         return Reference(depth=z1 if on else z0, heading=psi1 if on else 0.0), False
 
     log = run(veh, make_controller(backend, gains), make_allocator(backend), ref_fn, 40.0,
-              depth_filter=depth_filter(veh), estimator=None if estimator is None else estimator(veh))
+              depth_filter=depth_filter(veh), estimator=None if estimator is None else estimator(veh), health=_health(fault_knowledge))
     t = log["t"]
     heading_deg = np.degrees(np.unwrap(log["eta"][:, 5]))
     metrics = {
@@ -68,13 +81,14 @@ def run_step(noise=True, seed=None, gains=None, depth_filter=default_depth_filte
 
 
 def run_mission(current, gust, noise=True, seed=2, gains=None, depth_filter=default_depth_filter,
-                backend="python", params=None, thrust_gain=1.0, thrusters=None, estimator=None):
+                backend="python", params=None, thrust_gain=1.0, thrusters=None, estimator=None, faults=(),
+                    fault_knowledge="none"):
     """Four-waypoint LOS mission. Returns (log, path, cross_track_error, summary)."""
     veh = SimulatedVehicle(current=current, gust_amp=gust, seed=seed, noise=noise,
-                           eta0=[0, 0, 0.5, 0, 0, 0], params=params, thrust_gain=thrust_gain, thrusters=thrusters)
+                           eta0=[0, 0, 0.5, 0, 0, 0], params=params, thrust_gain=thrust_gain, thrusters=thrusters, faults=faults)
     guid = make_guidance(backend, WAYPOINTS, cruise=0.5, lookahead=2.0)
     log = run(veh, make_controller(backend, gains), make_allocator(backend), guid.update, 250.0,
-              depth_filter=depth_filter(veh), estimator=None if estimator is None else estimator(veh))
+              depth_filter=depth_filter(veh), estimator=None if estimator is None else estimator(veh), health=_health(fault_knowledge))
     cte = cross_track_error(log["eta"][:, :2], guid.path[:, :2])
     summary = {
         "mission_time_s": float(log["t"][-1]),
